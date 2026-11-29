@@ -618,10 +618,7 @@ class _Sidebar extends StatelessWidget {
     final s = SleeveColors.of(context);
     final library = context.watch<LibraryModel>();
     final themeController = context.watch<ThemeController>();
-    final themeLabel = themeController.isDark ? 'Light mode' : 'Dark mode';
-    final themeIcon = themeController.isDark
-        ? Icons.light_mode_rounded
-        : Icons.dark_mode_rounded;
+    final mode = themeController.mode;
 
     final items = [
       _NavItem(
@@ -703,35 +700,100 @@ class _Sidebar extends StatelessWidget {
             if (compact)
               Center(
                 child: IconButton(
-                  onPressed: themeController.toggle,
-                  icon: Icon(themeIcon, size: 20),
-                  tooltip: themeLabel,
+                  onPressed: themeController.cycle,
+                  icon: Icon(ThemeController.icon(mode), size: 20),
+                  tooltip: 'Theme: ${ThemeController.label(mode)}',
                   color: s.dim,
                 ),
               )
             else
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: themeController.toggle,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 11,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(themeIcon, size: 18, color: s.dim),
-                        const SizedBox(width: 10),
-                        Text(themeLabel, style: sleeveBody(14, color: s.dim)),
-                      ],
-                    ),
-                  ),
-                ),
+              _ThemeSwitch(
+                mode: mode,
+                onChanged: themeController.setMode,
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Light / Dark / Auto as three segments.
+class _ThemeSwitch extends StatelessWidget {
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+
+  const _ThemeSwitch({required this.mode, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    Widget segment(ThemeMode m) {
+      final on = m == mode;
+      return Expanded(
+        child: Semantics(
+          inMutuallyExclusiveGroup: true,
+          checked: on,
+          button: true,
+          label: '${ThemeController.label(m)} theme',
+          excludeSemantics: true,
+          child: Tooltip(
+            message: m == ThemeMode.system
+                ? 'Follow the system'
+                : '${ThemeController.label(m)} theme',
+            child: Material(
+              color: on ? s.surface : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => onChanged(m),
+                child: SizedBox(
+                  height: 36,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        ThemeController.icon(m),
+                        size: 15,
+                        color: on ? s.text : s.dim,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          ThemeController.label(m),
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          style: sleeveBody(
+                            13,
+                            weight: on ? FontWeight.w600 : FontWeight.w500,
+                            color: on ? s.text : s.dim,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: s.hover,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          segment(ThemeMode.light),
+          const SizedBox(width: 4),
+          segment(ThemeMode.dark),
+          const SizedBox(width: 4),
+          segment(ThemeMode.system),
+        ],
       ),
     );
   }

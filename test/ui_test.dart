@@ -416,18 +416,22 @@ void main() {
     expect(find.byTooltip('Repeat: off'), findsOneWidget);
   });
 
-  testWidgets('the theme toggle switches between dark and light', (
+  testWidgets('the theme switch offers Light, Dark and Auto', (
     tester,
   ) async {
     await pumpApp(tester);
 
-    // Dark is the default, so the toggle offers light.
-    expect(find.text('Light mode'), findsOneWidget);
-    await tester.tap(find.text('Light mode'));
+    // Dark is the default.
+    expect(settings.themeMode, 'dark');
+    await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
+    expect(settings.themeMode, 'light');
+    expect(Theme.of(tester.element(find.byType(AllSongsPage))).brightness,
+        Brightness.light);
 
-    expect(find.text('Dark mode'), findsOneWidget);
-    expect(settings.darkMode, isFalse);
+    await tester.tap(find.text('Auto'));
+    await tester.pumpAndSettle();
+    expect(settings.themeMode, 'system');
   });
 
   testWidgets('the volume slider persists its value', (tester) async {
@@ -767,8 +771,12 @@ void main() {
       // Labels live in tooltips now; "Albums" is not drawn anywhere.
       expect(find.text('Albums'), findsNothing);
       expect(find.byTooltip('Albums'), findsOneWidget);
-      expect(find.text('Light mode'), findsNothing);
-      expect(find.byTooltip('Light mode'), findsOneWidget);
+      expect(find.text('Light'), findsNothing);
+      expect(find.byTooltip('Theme: Dark'), findsOneWidget);
+      // One button cycles through the three.
+      await tester.tap(find.byTooltip('Theme: Dark'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Theme: Auto'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Albums'));
       await tester.pumpAndSettle();

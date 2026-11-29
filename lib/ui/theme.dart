@@ -4,20 +4,74 @@ import '../platform/settings_store.dart';
 import 'album_palette.dart';
 import 'sleeve.dart';
 
-/// Holds the light/dark choice and writes it through to storage.
-class ThemeController extends ChangeNotifier {
+/// Holds the Light / Dark / Auto choice and writes it through to storage.
+/// In Auto it follows the system, and tells listeners when the system
+/// switches so anything showing the current look can update.
+class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
   final SettingsStore _settings;
-  bool _dark;
+  ThemeMode _mode;
 
-  ThemeController(this._settings) : _dark = _settings.darkMode;
+  ThemeController(this._settings)
+    : _mode = switch (_settings.themeMode) {
+        'light' => ThemeMode.light,
+        'system' => ThemeMode.system,
+        _ => ThemeMode.dark,
+      } {
+    WidgetsBinding.instance.addObserver(this);
+  }
 
-  bool get isDark => _dark;
-  ThemeMode get mode => _dark ? ThemeMode.dark : ThemeMode.light;
+  ThemeMode get mode => _mode;
 
-  Future<void> toggle() async {
-    _dark = !_dark;
+  /// Whether the app is showing its dark look right now.
+  bool get isDark => switch (_mode) {
+    ThemeMode.dark => true,
+    ThemeMode.light => false,
+    ThemeMode.system =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark,
+  };
+
+  /// "Light", "Dark" or "Auto", as the controls name the modes.
+  static String label(ThemeMode mode) => switch (mode) {
+    ThemeMode.light => 'Light',
+    ThemeMode.dark => 'Dark',
+    ThemeMode.system => 'Auto',
+  };
+
+  static IconData icon(ThemeMode mode) => switch (mode) {
+    ThemeMode.light => Icons.light_mode_rounded,
+    ThemeMode.dark => Icons.dark_mode_rounded,
+    ThemeMode.system => Icons.brightness_auto_rounded,
+  };
+
+  Future<void> setMode(ThemeMode mode) async {
+    if (mode == _mode) return;
+    _mode = mode;
     notifyListeners();
-    await _settings.setDarkMode(_dark);
+    await _settings.setThemeMode(switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    });
+  }
+
+  /// Light, then Dark, then Auto, for a single button with no room for
+  /// three.
+  Future<void> cycle() => setMode(switch (_mode) {
+    ThemeMode.light => ThemeMode.dark,
+    ThemeMode.dark => ThemeMode.system,
+    ThemeMode.system => ThemeMode.light,
+  });
+
+  @override
+  void didChangePlatformBrightness() {
+    if (_mode == ThemeMode.system) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 }
 

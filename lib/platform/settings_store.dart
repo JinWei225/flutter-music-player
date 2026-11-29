@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SettingsStore {
   static const _volumeKey = 'player.volume';
   static const _darkModeKey = 'ui.darkMode';
+  static const _themeModeKey = 'ui.themeMode';
   static const _showLyricsKey = 'ui.showLyrics';
   static const _recentAlbumsKey = 'library.recentAlbums';
 
@@ -26,9 +27,18 @@ class SettingsStore {
   Future<void> setVolume(double value) =>
       _prefs.setDouble(_volumeKey, value.clamp(0.0, 1.0));
 
-  bool get darkMode => _prefs.getBool(_darkModeKey) ?? true;
+  /// 'light', 'dark' or 'system'. Before Auto existed only a dark/light
+  /// flag was stored; that choice carries over until a new one is made.
+  String get themeMode {
+    final stored = _prefs.getString(_themeModeKey);
+    if (stored == 'light' || stored == 'dark' || stored == 'system') {
+      return stored!;
+    }
+    return (_prefs.getBool(_darkModeKey) ?? true) ? 'dark' : 'light';
+  }
 
-  Future<void> setDarkMode(bool value) => _prefs.setBool(_darkModeKey, value);
+  Future<void> setThemeMode(String value) =>
+      _prefs.setString(_themeModeKey, value);
 
   /// Whether Now Playing lists the lyrics in place of the queue.
   bool get showLyrics => _prefs.getBool(_showLyricsKey) ?? false;

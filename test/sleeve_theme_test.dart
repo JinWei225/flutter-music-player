@@ -1,11 +1,13 @@
 import 'dart:ui' as ui;
 
+import 'package:custom_music_player/platform/settings_store.dart';
 import 'package:custom_music_player/ui/album_palette.dart';
 import 'package:custom_music_player/ui/sleeve.dart';
 import 'package:custom_music_player/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// WCAG contrast ratio between two opaque colours.
 double contrast(Color a, Color b) => Contrast.ratioOfTones(
@@ -133,6 +135,14 @@ void main() {
         }
       }
     }
+  });
+
+  test('a theme saved before Auto existed carries over', () async {
+    SharedPreferences.setMockInitialValues({'ui.darkMode': false});
+    final settings = await SettingsStore.open();
+    expect(settings.themeMode, 'light');
+    await settings.setThemeMode('system');
+    expect(settings.themeMode, 'system');
   });
 
   testWidgets('every theme carries the Sleeve palette and faces', (

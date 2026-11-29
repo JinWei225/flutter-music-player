@@ -54,15 +54,13 @@ class PhoneHeader extends StatelessWidget {
           if (trailing != null) ...[const SizedBox(width: 6), trailing!],
           const SizedBox(width: 6),
           RoundIconButton(
-            tooltip: theme.isDark ? 'Light mode' : 'Dark mode',
-            icon: theme.isDark
-                ? Icons.light_mode_rounded
-                : Icons.dark_mode_rounded,
+            tooltip: 'Theme: ${ThemeController.label(theme.mode)}',
+            icon: ThemeController.icon(theme.mode),
             size: 44,
             iconSize: 20,
             color: s.text,
             background: s.hover,
-            onPressed: theme.toggle,
+            onPressed: theme.cycle,
           ),
         ],
       ),
