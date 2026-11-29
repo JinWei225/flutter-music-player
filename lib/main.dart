@@ -80,9 +80,10 @@ Future<void> main() async {
 
   // On macOS, albums go into Spotlight and into a file the Raycast
   // extension reads, and mewsic:// links (from either of those, Shortcuts
-  // or `open`) open or play them here.
-  if (Platform.isMacOS) {
-    SpotlightIndex(library).start();
+  // or `open`) open or play them here. Windows has no Spotlight, but shares
+  // the same file and answers the same links for Raycast.
+  if (Platform.isMacOS || Platform.isWindows) {
+    if (Platform.isMacOS) SpotlightIndex(library).start();
     AlbumCatalog(library).start();
     PlayerStatusFile(player).start();
     AppLinks.instance.start();
@@ -120,6 +121,16 @@ class MusicPlayerApp extends StatelessWidget {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: theme.mode,
+          // Flutter 3.50's Windows engine crashes (an access violation in
+          // flutter_windows.dll) on the first resize, maximize included, once
+          // anything such as a screen reader or other UI Automation client
+          // has asked for the accessibility tree: the engine logs "Failed to
+          // update ui::AXTree: Nodes left pending" for this app's tree and
+          // then dies. Leaving the tree out on Windows avoids it, at the
+          // price of screen reader support there; revisit on a newer engine.
+          builder: Platform.isWindows
+              ? (context, child) => ExcludeSemantics(child: child!)
+              : null,
           home: const AppShell(),
         ),
       ),
