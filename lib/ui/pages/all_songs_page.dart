@@ -4,12 +4,15 @@ import 'package:provider/provider.dart';
 import '../../core/library/library_model.dart';
 import '../../core/models/track.dart';
 import '../../core/player/player_model.dart';
-import '../theme.dart';
+import '../sleeve.dart';
 import '../widgets/edit_track_info_dialog.dart';
 import '../widgets/phone_header.dart';
 import '../widgets/play_next.dart';
-import '../widgets/terminal_widgets.dart';
+import '../widgets/sleeve_widgets.dart';
 import '../widgets/track_row.dart';
+
+/// Room left under a phone list for the floating mini player and tabs.
+const double kPhoneDockClearance = 170;
 
 class AllSongsPage extends StatelessWidget {
   const AllSongsPage({super.key});
@@ -21,103 +24,122 @@ class AllSongsPage extends StatelessWidget {
     final tracks = library.sortedTracks;
     final current = player.currentTrack;
     final phone = isPhoneLayout(context);
+    final summary =
+        '${library.trackCount} songs · ${library.albums.length} albums';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (phone)
-          _PhoneHeader(tracks: tracks)
-        else ...[
-          // The page title sits in the panel border, so only the toolbar
-          // is left up here.
-          Row(
-            children: [
-              // The one flex child, so the buttons give way (ellipsising
-              // their labels) when Now Playing squeezes the panel, and the
-              // sort control keeps the right edge.
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: tracks.isEmpty
-                      ? null
-                      : _PlayAllButtons(tracks: tracks),
-                ),
-              ),
-              const SizedBox(width: 10),
-              const _SortControl(),
-            ],
+    final list = library.isLoading
+        ? const LoadingNote()
+        : tracks.isEmpty
+        ? _EmptyState(source: library.source.description, error: library.error)
+        : ListView.builder(
+            padding: EdgeInsets.only(
+              top: 4,
+              bottom: phone ? kPhoneDockClearance : 8,
+              left: phone ? 8 : 0,
+              right: phone ? 8 : 0,
+            ),
+            itemCount: tracks.length,
+            itemBuilder: (context, i) {
+              final t = tracks[i];
+              return TrackRow(
+                leading: '${i + 1}',
+                title: t.title,
+                artist: t.artist,
+                album: t.album,
+                duration: t.duration,
+                isCurrent: current == t,
+                art: t,
+                // Playing from this page queues the list exactly as it is
+                // currently sorted.
+                onPlay: () => player.playTracks(tracks, startIndex: i),
+                onPlayNext: playNextAction(context, t),
+                onEdit: editTrackAction(context, t),
+              );
+            },
+          );
+
+    if (phone) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PhoneHeader(
+            title: 'Songs',
+            subtitle: summary,
+            trailing: const _SortControl(phone: true),
           ),
-          const SizedBox(height: 14),
-          TrackListHeader(
-            sortField: library.sortField,
-            sortDirection: library.sortDirection,
-          ),
+          if (tracks.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              child: _PlayAllButtons(tracks: tracks, fillWidth: true),
+            ),
+          Expanded(child: list),
         ],
-        Expanded(
-          child: library.isLoading
-              ? const LoadingNote()
-              : tracks.isEmpty
-                  ? _EmptyState(source: library.source.description, error: library.error)
-                  : ListView.builder(
-                      padding: EdgeInsets.only(top: phone ? 4 : 2, bottom: 8),
-                      itemCount: tracks.length,
-                      itemBuilder: (context, i) {
-                        final t = tracks[i];
-                        return TrackRow(
-                          leading: '${i + 1}',
-                          title: t.title,
-                          artist: t.artist,
-                          album: t.album,
-                          duration: t.duration,
-                          isCurrent: current == t,
-                          // Playing from this page queues the list exactly as
-                          // it is currently sorted.
-                          onPlay: () => player.playTracks(tracks, startIndex: i),
-                          onPlayNext: playNextAction(context, t),
-                          onEdit: editTrackAction(context, t),
-                        );
-                      },
-                    ),
-        ),
+      );
+    }
+
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Flexible so the buttons give way (ellipsising their labels) when
+        // Now Playing squeezes the page.
+        if (tracks.isNotEmpty) Flexible(child: _PlayAllButtons(tracks: tracks)),
+        const SizedBox(width: 10),
+        const _SortControl(),
       ],
     );
-  }
-}
 
-/// Phone header: `mewsic ~/songs` and the sort menu on the top line, then
-/// the heading, then the two play buttons splitting the width. Everything
-/// must fit the screen -- an earlier version scrolled horizontally, which
-/// hid the sort control entirely.
-class _PhoneHeader extends StatelessWidget {
-  final List<Track> tracks;
-
-  const _PhoneHeader({required this.tracks});
-
-  @override
-  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PhoneTopLine(path: '~/songs', trailing: _SortControl(phone: true)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PhoneHeading(title: 'all songs', count: '${tracks.length}'),
-              if (tracks.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _PlayAllButtons(tracks: tracks, fillWidth: true),
+        LayoutBuilder(
+          builder: (context, box) {
+            final title = PageTitle(title: 'Songs', subtitle: summary);
+            // Too narrow to share a line: the actions go under the title.
+            if (box.maxWidth < 640) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [title, const SizedBox(height: 14), actions],
+              );
+            }
+            // The buttons take the width they need and the title the rest:
+            // "Songs" is short, and a squeezed "Shuf…" is no use.
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 16),
+                actions,
               ],
-            ],
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        Expanded(
+          child: Glass(
+            borderRadius: BorderRadius.circular(26),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TrackListHeader(
+                    showArt: true,
+                    sortField: library.sortField,
+                    sortDirection: library.sortDirection,
+                  ),
+                  Expanded(child: list),
+                ],
+              ),
+            ),
           ),
         ),
-        const DashedRule(),
       ],
     );
   }
 }
 
+/// Play all and Shuffle, side by side.
 class _PlayAllButtons extends StatelessWidget {
   final List<Track> tracks;
 
@@ -130,18 +152,17 @@ class _PlayAllButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = context.read<PlayerModel>();
 
-    final play = TermButton(
+    final play = PillButton(
       primary: true,
-      glyph: const Text('▶'),
-      label: 'play all',
-      minHeight: fillWidth ? 44 : 0,
-      onPressed: () =>
-          player.playTracks(tracks, startIndex: 0, shuffle: false),
+      icon: Icons.play_arrow_rounded,
+      label: 'Play all',
+      minHeight: fillWidth ? 48 : 40,
+      onPressed: () => player.playTracks(tracks, startIndex: 0, shuffle: false),
     );
-    final shuffle = TermButton(
-      glyph: const ShuffleGlyph(),
-      label: 'shuffle',
-      minHeight: fillWidth ? 44 : 0,
+    final shuffle = PillButton(
+      icon: Icons.shuffle_rounded,
+      label: 'Shuffle',
+      minHeight: fillWidth ? 48 : 40,
       onPressed: () => player.playTracks(tracks, shuffle: true),
     );
 
@@ -158,30 +179,28 @@ class _PlayAllButtons extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: play),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(child: shuffle),
       ],
     );
   }
 }
 
-/// Sort field and direction in one menu: `sort: title ↑ ▾`.
-///
-/// They used to be two side-by-side controls, which pushed the direction
-/// button off-screen on a phone. Every combination is now a single tap.
+/// Sort field and direction in one menu. Every combination is a single
+/// tap: two separate controls used to push the direction button off-screen
+/// on a phone.
 class _SortControl extends StatelessWidget {
-  /// Drops the `sort:` prefix and grows to a 44px tap target.
+  /// A round icon button instead of the labelled pill.
   final bool phone;
 
   const _SortControl({this.phone = false});
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final library = context.watch<LibraryModel>();
     final field = library.sortField;
     final direction = library.sortDirection;
-    final current = '${field.label.toLowerCase()} ${sortArrow(direction)}';
 
     return PopupMenuButton<(SortField, SortDirection)>(
       tooltip: 'Sort: ${field.label} ${_rangeFor(direction)}',
@@ -193,39 +212,49 @@ class _SortControl extends StatelessWidget {
           for (final d in SortDirection.values)
             PopupMenuItem(
               value: (f, d),
-              height: phone ? 44 : 32,
+              height: phone ? 48 : 40,
               child: Row(
                 children: [
-                  Text(sortArrow(d), style: TextStyle(color: c.textDim)),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${f.label.toLowerCase()}  '
-                    '${_rangeFor(d).toLowerCase()}',
-                  ),
+                  Text(sortArrow(d), style: TextStyle(color: s.dim)),
+                  const SizedBox(width: 12),
+                  Text('${f.label}  ${_rangeFor(d)}'),
                 ],
               ),
             ),
         ],
       ],
-      child: Container(
-        constraints: BoxConstraints(minHeight: phone ? 44 : 0),
-        alignment: Alignment.center,
-        padding: EdgeInsets.symmetric(horizontal: phone ? 10 : 12, vertical: 6),
-        decoration: BoxDecoration(border: Border.all(color: c.borderStrong)),
-        child: Text.rich(
-          TextSpan(
-            style: TextStyle(color: c.text2),
-            children: [
-              if (!phone) const TextSpan(text: 'sort: '),
-              TextSpan(
-                text: current,
-                style: phone ? null : TextStyle(color: c.accent),
+      child: phone
+          ? Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: s.hover, shape: BoxShape.circle),
+              child: Icon(Icons.sort_rounded, size: 22, color: s.text),
+            )
+          : Container(
+              constraints: const BoxConstraints(minHeight: 40),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: s.hover,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: s.line),
               ),
-              const TextSpan(text: ' ▾'),
-            ],
-          ),
-        ),
-      ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.sort_rounded, size: 18, color: s.dim),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${field.label} ${sortArrow(direction)}',
+                    style: sleeveBody(
+                      14,
+                      weight: FontWeight.w500,
+                      color: s.text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -241,22 +270,27 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            error == null ? 'no songs found' : 'could not read your library',
-            style: TextStyle(fontWeight: FontWeight.w700, color: c.text),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            error ?? 'looked in $source',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: c.textDim),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.library_music_rounded, size: 40, color: s.faint),
+            const SizedBox(height: 12),
+            Text(
+              error == null ? 'No songs found' : "Couldn't read your library",
+              style: sleeveDisplay(20, weight: FontWeight.w700, color: s.text),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              error ?? 'Looked in $source',
+              textAlign: TextAlign.center,
+              style: sleeveBody(14, color: s.dim),
+            ),
+          ],
+        ),
       ),
     );
   }

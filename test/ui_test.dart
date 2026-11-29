@@ -8,6 +8,7 @@ import 'package:custom_music_player/platform/lrclib_client.dart';
 import 'package:custom_music_player/platform/lyrics_store.dart';
 import 'package:custom_music_player/platform/settings_store.dart';
 import 'package:custom_music_player/ui/pages/album_detail_page.dart';
+import 'package:custom_music_player/ui/pages/albums_page.dart';
 import 'package:custom_music_player/ui/pages/all_songs_page.dart';
 import 'package:custom_music_player/ui/shell.dart';
 import 'package:custom_music_player/ui/theme.dart';
@@ -20,6 +21,7 @@ import 'package:custom_music_player/ui/widgets/now_playing_panel.dart';
 import 'package:custom_music_player/ui/widgets/now_playing_sheet.dart';
 import 'package:custom_music_player/ui/widgets/player/queue_list.dart';
 import 'package:custom_music_player/ui/widgets/player_bar.dart';
+import 'package:custom_music_player/ui/widgets/track_row.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -119,9 +121,14 @@ void main() {
   testWidgets('All Songs lists every track with real tags', (tester) async {
     await pumpApp(tester);
 
-    // The page title is set into the main panel's border, and the header
-    // line carries the library totals.
-    expect(find.text('┤ all songs ├'), findsOneWidget);
+    // The page has its own title, with the library totals under it.
+    expect(
+      find.descendant(
+        of: find.byType(AllSongsPage),
+        matching: find.text('Songs'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('17 songs · 3 albums'), findsOneWidget);
     // Titles come from the m4a tags, not the filenames.
     expect(find.text('ABCD'), findsWidgets);
@@ -150,11 +157,11 @@ void main() {
     await tester.tap(find.byTooltip('Sort: Title A-Z'));
     await tester.pumpAndSettle();
     // All six combinations are offered.
-    expect(find.text('title  z-a'), findsOneWidget);
-    expect(find.text('artist  a-z'), findsOneWidget);
-    expect(find.text('album  z-a'), findsOneWidget);
+    expect(find.text('Title  Z-A'), findsOneWidget);
+    expect(find.text('Artist  A-Z'), findsOneWidget);
+    expect(find.text('Album  Z-A'), findsOneWidget);
 
-    await tester.tap(find.text('artist  z-a'));
+    await tester.tap(find.text('Artist  Z-A'));
     await tester.pumpAndSettle();
 
     expect(library.sortField, SortField.artist);
@@ -175,7 +182,7 @@ void main() {
 
     // And the action labels must stay on one line; when the sort menu shared
     // this row they wrapped to "Play / All" and "Shuffl / e".
-    for (final label in ['play all', 'shuffle']) {
+    for (final label in ['Play all', 'Shuffle']) {
       expect(
         tester.getSize(find.text(label)).height,
         lessThan(24),
@@ -184,17 +191,17 @@ void main() {
       expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(400));
     }
 
-    // The heading must not be ellipsised into "all s...".
+    // The heading must not be ellipsised into "So...".
     final heading = tester.renderObject<RenderParagraph>(
       find.descendant(
         of: find.byType(AllSongsPage),
-        matching: find.text('all songs'),
+        matching: find.text('Songs'),
       ),
     );
     expect(
       heading.didExceedMaxLines,
       isFalse,
-      reason: 'the "all songs" heading was truncated',
+      reason: 'the "Songs" heading was truncated',
     );
   });
 
@@ -217,7 +224,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('albums'));
+    await tester.tap(find.text('Albums').first);
     await tester.pumpAndSettle();
 
     expect(find.text('3 albums · sorted by name'), findsOneWidget);
@@ -229,8 +236,8 @@ void main() {
 
     // Detail page: header, metadata line, and the two action buttons.
     expect(find.text('ALBUM'), findsOneWidget);
-    expect(find.text('play all'), findsOneWidget);
-    expect(find.text('shuffle'), findsOneWidget);
+    expect(find.text('Play all'), findsOneWidget);
+    expect(find.text('Shuffle'), findsOneWidget);
     expect(find.textContaining('YEJI'), findsWidgets);
     expect(find.textContaining('4 tracks'), findsOneWidget);
   });
@@ -238,11 +245,11 @@ void main() {
   testWidgets('Play All queues the album in track order', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('albums'));
+    await tester.tap(find.text('Albums').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('AIR - EP').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('play all'));
+    await tester.tap(find.text('Play all'));
     await tester.pumpAndSettle();
 
     expect(player.shuffle, isFalse);
@@ -253,11 +260,11 @@ void main() {
   testWidgets('album Shuffle plays the album with shuffle on', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('albums'));
+    await tester.tap(find.text('Albums').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('NA').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('shuffle'));
+    await tester.tap(find.text('Shuffle'));
     await tester.pumpAndSettle();
 
     expect(player.shuffle, isTrue);
@@ -275,7 +282,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NowPlayingPanel), findsOneWidget);
-    expect(find.text('UP NEXT'), findsOneWidget);
+    expect(find.text('Up next'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^\d+/17$')), findsOneWidget);
     // The player bar keeps the transport; the panel does not repeat it.
     expect(find.byTooltip('Next'), findsOneWidget);
@@ -318,7 +325,7 @@ void main() {
 
     // Docked, not overlaid: the panel ends at the window's outer padding
     // and the library is still clickable beside it.
-    expect(tester.getRect(find.byType(NowPlayingPanel)).right, 1100 - 16);
+    expect(tester.getRect(find.byType(NowPlayingPanel)).right, 1100 - 12);
     await tester.tap(find.text('Air').first);
     await tester.pumpAndSettle();
     expect(player.currentTrack?.title, 'Air');
@@ -383,25 +390,12 @@ void main() {
     await pumpApp(tester);
 
     // Dark is the default, so the toggle offers light.
-    expect(find.text('light mode'), findsOneWidget);
-    await tester.tap(find.text('light mode'));
+    expect(find.text('Light mode'), findsOneWidget);
+    await tester.tap(find.text('Light mode'));
     await tester.pumpAndSettle();
 
-    expect(find.text('dark mode'), findsOneWidget);
+    expect(find.text('Dark mode'), findsOneWidget);
     expect(settings.darkMode, isFalse);
-  });
-
-  testWidgets('the status line key hints stay at the right edge', (
-    tester,
-  ) async {
-    // They used to share the line's slack with the settings text, which
-    // left them stranded mid-line on a wide window.
-    for (final width in [1600.0, 1100.0]) {
-      await pumpApp(tester, size: Size(width, 900));
-      final hints = find.textContaining('play/pause');
-      expect(tester.getRect(hints).right, width - 16);
-      expect(tester.widget<Text>(hints).textAlign, TextAlign.right);
-    }
   });
 
   testWidgets('the volume slider persists its value', (tester) async {
@@ -419,11 +413,11 @@ void main() {
         (tester) async {
       await pumpApp(tester);
 
-      await tester.tap(find.text('albums'));
+      await tester.tap(find.text('Albums').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('AIR - EP').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('play all'));
+      await tester.tap(find.text('Play all'));
       await tester.pumpAndSettle();
       expect(player.currentTrack?.title, 'Air');
 
@@ -431,10 +425,10 @@ void main() {
       final last = player.queueInPlayOrder.last.title;
       await tester.tap(find.text(last).first, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      expect(find.text('play next'), findsOneWidget);
-      expect(find.text('edit info…'), findsOneWidget);
+      expect(find.text('Play next'), findsOneWidget);
+      expect(find.text('Edit info…'), findsOneWidget);
 
-      await tester.tap(find.text('play next'));
+      await tester.tap(find.text('Play next'));
       await tester.pumpAndSettle();
 
       expect(player.queueInPlayOrder[1].title, last);
@@ -452,9 +446,9 @@ void main() {
 
       await tester.tap(find.text('CAKE').first, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      expect(find.text('edit info…'), findsOneWidget);
+      expect(find.text('Edit info…'), findsOneWidget);
 
-      await tester.tap(find.text('edit info…'));
+      await tester.tap(find.text('Edit info…'));
       await tester.pumpAndSettle();
 
       expect(find.byType(EditTrackInfoDialog), findsOneWidget);
@@ -463,7 +457,7 @@ void main() {
       expect(find.widgetWithText(TextField, 'KILL MY DOUBT - EP'), findsOneWidget);
       expect(find.text('02 CAKE.m4a'), findsOneWidget);
 
-      await tester.tap(find.text('cancel'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.byType(EditTrackInfoDialog), findsNothing);
       expect(written, isEmpty);
@@ -476,13 +470,13 @@ void main() {
 
       await tester.longPress(find.text('CAKE').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('edit info…'));
+      await tester.tap(find.text('Edit info…'));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.widgetWithText(TextField, 'CAKE'), 'Cake');
       await tester.enterText(
           find.widgetWithText(TextField, 'KILL MY DOUBT - EP'), 'Kill My Doubt');
-      await tester.tap(find.text('save'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(find.byType(EditTrackInfoDialog), findsNothing);
@@ -518,9 +512,9 @@ void main() {
 
       await tester.tap(find.text('CAKE').first, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('edit info…'));
+      await tester.tap(find.text('Edit info…'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('save'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(find.byType(EditTrackInfoDialog), findsOneWidget);
@@ -542,14 +536,14 @@ void main() {
 
       await tester.tap(find.text('CAKE').first, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('edit info…'));
+      await tester.tap(find.text('Edit info…'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('save'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('bad atom'), findsOneWidget);
       // Not stuck: Cancel works again.
-      await tester.tap(find.text('cancel'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.byType(EditTrackInfoDialog), findsNothing);
     });
@@ -565,10 +559,10 @@ void main() {
 
       await tester.tap(find.text('CAKE').first, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('edit info…'));
+      await tester.tap(find.text('Edit info…'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'CAKE'), 'Cake');
-      await tester.tap(find.text('save'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(player.currentTrack?.title, 'Cake');
@@ -585,10 +579,10 @@ void main() {
       await pumpApp(tester, size: tablet);
 
       expect(find.byType(PlayerBar), findsOneWidget);
-      // Labels live in tooltips now; "albums" is not drawn anywhere.
-      expect(find.text('albums'), findsNothing);
+      // Labels live in tooltips now; "Albums" is not drawn anywhere.
+      expect(find.text('Albums'), findsNothing);
       expect(find.byTooltip('Albums'), findsOneWidget);
-      expect(find.text('light mode'), findsNothing);
+      expect(find.text('Light mode'), findsNothing);
       expect(find.byTooltip('Light mode'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Albums'));
@@ -612,8 +606,8 @@ void main() {
       await tester.tap(find.byTooltip('Show Now Playing'));
       await tester.pumpAndSettle();
       // Open, it lines up with the window's outer padding.
-      expect(tester.getRect(find.byType(NowPlayingPanel)).right, 800 - 16);
-      expect(find.text('UP NEXT'), findsOneWidget);
+      expect(tester.getRect(find.byType(NowPlayingPanel)).right, 800 - 12);
+      expect(find.text('Up next'), findsOneWidget);
 
       // Tapping the dimmed library closes the panel instead of hitting a song.
       await tester.tapAt(const Offset(150, 400));
@@ -635,14 +629,16 @@ void main() {
     ) async {
       await pumpApp(tester, size: phone);
 
-      // Two text tabs stand in for a Material navigation bar.
-      expect(find.text('songs'), findsOneWidget);
-      expect(find.text('albums'), findsOneWidget);
+      // Two tabs in a floating capsule stand in for a Material navigation
+      // bar ("Songs" is also the page title).
+      expect(find.text('Songs'), findsNWidgets(2));
+      expect(find.text('Albums'), findsOneWidget);
       expect(find.byType(MiniPlayer), findsOneWidget);
       // The desktop chrome must be gone.
       expect(find.byType(PlayerBar), findsNothing);
-      // The track count is dropped here so the heading is not truncated.
-      expect(find.text('17 songs'), findsNothing);
+      // The totals sit under the heading rather than beside it, so the
+      // heading is not truncated.
+      expect(find.text('17 songs · 3 albums'), findsOneWidget);
       expect(find.text('ABCD'), findsWidgets);
     });
 
@@ -667,8 +663,13 @@ void main() {
 
       // A finger never hovers, so the row used to accept taps only on the
       // text itself; the blank space right of the time did nothing.
-      final row = tester.getRect(find.text('ABCD').first);
-      await tester.tapAt(Offset(phone.width - 8, row.center.dy));
+      final row = tester.getRect(
+        find.ancestor(
+          of: find.text('ABCD').first,
+          matching: find.byType(TrackRow),
+        ),
+      );
+      await tester.tapAt(Offset(row.right - 4, row.center.dy));
       await tester.pumpAndSettle();
 
       expect(player.currentTrack?.title, 'ABCD');
@@ -696,7 +697,7 @@ void main() {
       expect(inSheet(find.byTooltip('Previous')), findsOneWidget);
       expect(inSheet(find.byTooltip('Shuffle: off')), findsOneWidget);
       expect(inSheet(find.byTooltip('Repeat: list')), findsOneWidget);
-      expect(inSheet(find.text('UP NEXT')), findsOneWidget);
+      expect(inSheet(find.text('Up next')), findsOneWidget);
     });
 
     testWidgets('navigating to Albums works from the bottom bar', (
@@ -704,15 +705,21 @@ void main() {
     ) async {
       await pumpApp(tester, size: phone);
 
-      await tester.tap(find.text('albums'));
+      await tester.tap(find.text('Albums').first);
       await tester.pumpAndSettle();
-      expect(find.text('mewsic ~/albums ❯'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlbumsPage),
+          matching: find.text('Albums'),
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('AIR - EP').first);
       await tester.pumpAndSettle();
-      expect(find.text('play all'), findsOneWidget);
+      expect(find.text('Play all'), findsOneWidget);
 
-      await tester.tap(find.text('play all'));
+      await tester.tap(find.text('Play all'));
       await tester.pumpAndSettle();
       expect(player.currentTrack?.title, 'Air');
     });
@@ -731,7 +738,7 @@ void main() {
       await tester.runAsync(
         () => LyricsStore.instance.forTrack(player.currentTrack!),
       );
-      await tester.tap(find.text('LYRICS'));
+      await tester.tap(find.text('Lyrics'));
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
@@ -753,7 +760,7 @@ void main() {
       expect(inSheet(find.byType(AlbumArt)), findsOneWidget);
       expect(inSheet(find.byType(QueueList)), findsNothing);
       expect(find.text('First line'), findsOneWidget);
-      expect(find.text('lyrics · lrclib.net'), findsOneWidget);
+      expect(find.text('Lyrics from lrclib.net'), findsOneWidget);
       // The queue position belongs to the queue.
       expect(inSheet(find.text('4/17')), findsNothing);
       expect(tester.takeException(), isNull);
@@ -767,9 +774,9 @@ void main() {
 
       // The choice outlives the sheet and the app.
       expect(settings.showLyrics, isTrue);
-      await tester.ensureVisible(find.text('UP NEXT'));
+      await tester.ensureVisible(find.text('Up next'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('UP NEXT'));
+      await tester.tap(find.text('Up next'));
       await tester.pumpAndSettle();
       expect(find.text('First line'), findsNothing);
       expect(inSheet(find.byType(QueueList)), findsOneWidget);
@@ -789,7 +796,7 @@ void main() {
 
       expect(inPanel(find.byType(AlbumArt)), findsOneWidget);
       expect(inPanel(find.byType(LyricsView)), findsOneWidget);
-      expect(find.text('no lyrics found'), findsOneWidget);
+      expect(find.text('No lyrics found'), findsOneWidget);
       expect(lrclib.lookups, 1);
       expect(tester.takeException(), isNull);
     });
@@ -797,7 +804,7 @@ void main() {
     testWidgets('an unreachable lrclib.net says so, and a tap asks again', (
       tester,
     ) async {
-      const unreachable = "couldn't reach lrclib.net\ntap to try again";
+      const unreachable = "Couldn't reach lrclib.net\nTap to try again";
       await pumpApp(tester);
       await tester.tap(find.text('CAKE').first);
       await tester.pumpAndSettle();
@@ -805,7 +812,7 @@ void main() {
       lrclib.unavailable = true;
       await showLyrics(tester);
       expect(find.text(unreachable), findsOneWidget);
-      expect(find.text('no lyrics found'), findsNothing);
+      expect(find.text('No lyrics found'), findsNothing);
 
       // The tap's lookup, made ahead under `runAsync` like [showLyrics]'s.
       lrclib.unavailable = false;
@@ -825,11 +832,12 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, size: const Size(1400, 640));
-      await tester.tap(find.text('CAKE').first);
+      // Few rows fit this short a window; pick one near the top.
+      await tester.tap(find.text('ABCD').first);
       await tester.pumpAndSettle();
       // The cover fills most of the panel; the tabs are further down.
       await tester.scrollUntilVisible(
-        inPanel(find.text('LYRICS')),
+        inPanel(find.text('Lyrics')),
         100,
         scrollable: inPanel(find.byType(Scrollable)).first,
       );
@@ -967,13 +975,13 @@ void main() {
       expect(promptFocused(tester), isFalse);
     });
 
-    testWidgets('on a phone the top line opens it as a sheet', (
+    testWidgets('on a phone the search button opens it as a sheet', (
       tester,
     ) async {
       await pumpApp(tester, size: const Size(400, 860));
       expect(find.byType(CommandPrompt), findsNothing);
 
-      await tester.tap(find.text('mewsic ~/songs ❯'));
+      await tester.tap(find.byTooltip('Play by name'));
       await tester.pumpAndSettle();
       expect(find.byType(CommandSheet), findsOneWidget);
 
@@ -988,7 +996,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(CommandSheet),
-          matching: find.text('album'),
+          matching: find.textContaining('Album ·'),
         ),
       );
       await tester.pumpAndSettle();

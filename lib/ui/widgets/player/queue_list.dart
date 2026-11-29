@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/player/player_model.dart';
+import '../../sleeve.dart';
 import '../../theme.dart';
+import '../sleeve_widgets.dart';
 import '../track_row.dart' show showTrackMenu, TrackAction;
 
 /// The queue in playback order, so it reflects shuffle. Tapping a row jumps
@@ -56,8 +60,9 @@ class QueueList extends StatelessWidget {
   }
 }
 
-/// `01  title            3:58` over a dim artist line. The playing entry is
-/// marked `▶` on the playing-row ground, like the library lists.
+/// One queue entry: number, title over artist, and length. The playing
+/// entry is marked with the playing bars on a soft accent ground, like the
+/// library lists.
 class QueueRow extends StatelessWidget {
   final int index;
   final String title;
@@ -94,16 +99,12 @@ class QueueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
 
     // Already-played entries recede so the upcoming queue reads first.
     final fade = isPast ? 0.55 : 1.0;
-    final titleColor = isCurrent
-        ? c.accent
-        : c.text.withValues(alpha: fade);
-    final mutedColor = isCurrent
-        ? c.accent
-        : c.textDim.withValues(alpha: fade);
+    final titleColor = isCurrent ? s.mew : s.text.withValues(alpha: fade);
+    final mutedColor = s.dim.withValues(alpha: fade);
 
     return GestureDetector(
       onSecondaryTapUp: onPlayNext == null
@@ -113,27 +114,33 @@ class QueueRow extends StatelessWidget {
           ? null
           : (d) => _showMenu(context, d.globalPosition),
       child: Material(
-        color: isCurrent ? c.playingRow : Colors.transparent,
+        color: isCurrent ? s.mewSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
-            constraints: BoxConstraints(minHeight: minHeight),
+            constraints: BoxConstraints(minHeight: math.max(minHeight, 52)),
             padding: EdgeInsets.symmetric(
               horizontal: horizontalPadding,
-              vertical: 3,
+              vertical: 6,
             ),
             child: Row(
               children: [
                 SizedBox(
                   width: 24,
-                  child: Text(
-                    isCurrent ? '▶' : '${index + 1}'.padLeft(2, '0'),
-                    style: TextStyle(
-                      color: isCurrent
-                          ? c.ok
-                          : c.textFaint.withValues(alpha: fade),
-                    ),
-                  ),
+                  child: isCurrent
+                      ? const Align(
+                          alignment: Alignment.centerLeft,
+                          child: PlayingBars(height: 12),
+                        )
+                      : Text(
+                          '${index + 1}',
+                          style: sleeveBody(
+                            12,
+                            color: s.faint.withValues(alpha: fade),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -144,10 +151,9 @@ class QueueRow extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: isCurrent
-                              ? FontWeight.w700
-                              : FontWeight.w400,
+                        style: sleeveBody(
+                          14,
+                          weight: FontWeight.w600,
                           color: titleColor,
                         ),
                       ),
@@ -155,7 +161,7 @@ class QueueRow extends StatelessWidget {
                         artist,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: mutedColor),
+                        style: sleeveBody(12, color: mutedColor),
                       ),
                     ],
                   ),
@@ -163,9 +169,8 @@ class QueueRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   formatDuration(duration),
-                  style: TextStyle(
+                  style: sleeveBody(12, color: mutedColor).copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()],
-                    color: mutedColor,
                   ),
                 ),
               ],

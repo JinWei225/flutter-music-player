@@ -1,0 +1,33 @@
+import 'package:flutter/material.dart';
+
+import '../../core/models/track.dart';
+import '../album_palette.dart';
+import '../theme.dart';
+
+/// Gives [builder]'s subtree the colours of [track]'s cover: the album's
+/// palette, and a theme ([AppTheme.forAlbum]) in which Mewsic's orange is
+/// replaced by the album's accent. Until the cover has been read, and for a
+/// song without one, the fallback palette is used.
+class AlbumTheme extends StatelessWidget {
+  final Track? track;
+  final Widget Function(BuildContext context, AlbumPalette palette) builder;
+
+  const AlbumTheme({super.key, required this.track, required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = track;
+    if (t == null) return _themed(AlbumPalette.fallback);
+    return FutureBuilder<AlbumPalette>(
+      future: AlbumPalettes.instance.forTrack(t),
+      builder: (context, snapshot) =>
+          _themed(snapshot.data ?? AlbumPalette.fallback),
+    );
+  }
+
+  Widget _themed(AlbumPalette palette) => AnimatedTheme(
+    data: AppTheme.forAlbum(palette),
+    duration: const Duration(milliseconds: 400),
+    child: Builder(builder: (context) => builder(context, palette)),
+  );
+}

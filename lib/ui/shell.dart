@@ -14,13 +14,13 @@ import 'breakpoints.dart';
 import 'pages/album_detail_page.dart';
 import 'pages/albums_page.dart';
 import 'pages/all_songs_page.dart';
+import 'sleeve.dart';
 import 'theme.dart';
 import 'widgets/command_prompt.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/now_playing_panel.dart';
 import 'widgets/player_bar.dart';
-import 'widgets/terminal_panel.dart';
-import 'widgets/terminal_widgets.dart';
+import 'widgets/sleeve_widgets.dart';
 
 enum _Section { allSongs, albums }
 
@@ -326,7 +326,6 @@ class _AppShellState extends State<AppShell> {
     final player = context.watch<PlayerModel>();
     final medium = width < kMediumBreakpoint;
     final open = _nowPlayingOpen(width, player);
-    final album = _section == _Section.albums ? _currentOpenAlbum() : null;
     if (!_promptFocusedOnLaunch) {
       _promptFocusedOnLaunch = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -334,26 +333,35 @@ class _AppShellState extends State<AppShell> {
       });
     }
 
-    // Panels sit 16 apart; a panel's label rides up into the gap above it,
-    // so vertical gaps are measured to the border, not the widget's top.
-    const gap = 16.0;
-    const vGap = gap - TerminalPanel.labelInset;
+    const gap = 12.0;
 
-    final main = TerminalPanel(
-      title: switch (_section) {
-        _Section.allSongs => 'all songs',
-        _Section.albums when album != null =>
-          'albums / ${album.name.toLowerCase()}',
-        _Section.albums => 'albums',
-      },
-      highlighted: true,
-      child: _buildBody(),
+    final main = Padding(
+      padding: EdgeInsets.fromLTRB(medium ? 8 : 20, 8, medium ? 4 : 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SearchField(
+            prompt: CommandPrompt(
+              focusNode: _promptFocus,
+              controller: _promptText,
+              onFinished: () => _focusNode.requestFocus(),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Expanded(child: _buildBody()),
+        ],
+      ),
     );
 
     final panels = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Sidebar(section: _section, onSelect: _select, compact: medium),
+        _Sidebar(
+          section: _section,
+          onSelect: _select,
+          compact: medium,
+          onSearch: () => _promptFocus.requestFocus(),
+        ),
         const SizedBox(width: gap),
         Expanded(child: main),
         if (!medium && open) ...[
@@ -364,78 +372,62 @@ class _AppShellState extends State<AppShell> {
     );
 
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(gap, 14, gap, 0),
-              child: _HeaderLine(
-                path: _path(album),
-                prompt: CommandPrompt(
-                  focusNode: _promptFocus,
-                  controller: _promptText,
-                  onFinished: () => _focusNode.requestFocus(),
+      backgroundColor: Colors.transparent,
+      body: AmbientBackdrop(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(gap),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: medium
+                      ? _SlideOver(
+                          open: open,
+                          onDismiss: _closeNowPlaying,
+                          panel: NowPlayingPanel(
+                            width: _kPanelWidthMedium,
+                            onClose: _closeNowPlaying,
+                          ),
+                          child: panels,
+                        )
+                      : panels,
                 ),
-              ),
+                const SizedBox(height: gap),
+                PlayerBar(
+                  nowPlayingOpen: open,
+                  onToggleNowPlaying: () => _toggleNowPlaying(width),
+                ),
+              ],
             ),
-            const SizedBox(height: vGap),
-            Expanded(
-              child: medium
-                  ? _SlideOver(
-                      open: open,
-                      onDismiss: _closeNowPlaying,
-                      panel: NowPlayingPanel(
-                        width: _kPanelWidthMedium,
-                        onClose: _closeNowPlaying,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: gap),
-                        child: panels,
-                      ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: gap),
-                      child: panels,
-                    ),
-            ),
-            const SizedBox(height: vGap),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: gap),
-              child: PlayerBar(
-                nowPlayingOpen: open,
-                onToggleNowPlaying: () => _toggleNowPlaying(width),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(gap, 8, gap, 10),
-              child: _StatusLine(),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  /// The breadcrumb in the header line, as if the library were a folder.
-  String _path(Album? album) => switch (_section) {
-    _Section.allSongs => '~/Music',
-    _Section.albums when album != null =>
-      '~/Music/albums/${pathSlug(album.name)}',
-    _Section.albums => '~/Music/albums',
-  };
-
   // --- phone ----------------------------------------------------------------
 
   Widget _buildCompact() {
     return Scaffold(
-      body: SafeArea(bottom: false, child: _buildBody()),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const MiniPlayer(),
-          _PhoneTabs(section: _section, onSelect: _select),
-        ],
+      backgroundColor: Colors.transparent,
+      extendBody: true,
+      body: AmbientBackdrop(
+        child: SafeArea(bottom: false, child: _buildBody()),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const MiniPlayer(),
+              const SizedBox(height: 10),
+              _PhoneTabs(section: _section, onSelect: _select),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -485,7 +477,7 @@ class _SlideOver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     return PopScope(
       // The Android back gesture closes the panel before it leaves the app.
       canPop: !open,
@@ -503,7 +495,7 @@ class _SlideOver extends StatelessWidget {
               duration: _duration,
               child: GestureDetector(
                 onTap: onDismiss,
-                child: Container(color: c.background.withValues(alpha: 0.7)),
+                child: Container(color: s.ink.withValues(alpha: 0.5)),
               ),
             ),
           ),
@@ -512,8 +504,8 @@ class _SlideOver extends StatelessWidget {
             curve: Curves.easeOutCubic,
             top: 0,
             bottom: 0,
-            // Lines up with the window's outer padding when open.
-            right: open ? 16 : -_kPanelWidthMedium,
+            // Flush with the window's outer padding when open.
+            right: open ? 0 : -_kPanelWidthMedium - 24,
             child: panel,
           ),
         ],
@@ -522,125 +514,20 @@ class _SlideOver extends StatelessWidget {
   }
 }
 
-/// `mewsic ~/Music/albums            17 songs · 3 albums`
-/// `mewsic ~/Music/albums  ❯ _                       17 songs · 3 albums`
-class _HeaderLine extends StatelessWidget {
-  final String path;
+/// The glass search pill over the page, holding the play-by-name prompt.
+class _SearchField extends StatelessWidget {
   final Widget prompt;
 
-  const _HeaderLine({required this.path, required this.prompt});
+  const _SearchField({required this.prompt});
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
-    final library = context.watch<LibraryModel>();
-    return DefaultTextStyle.merge(
-      style: TextStyle(color: c.textDim),
-      child: Row(
-        children: [
-          Text(
-            'mewsic',
-            style: TextStyle(color: c.accent, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: Text(path, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          const SizedBox(width: 16),
-          Expanded(child: prompt),
-          const SizedBox(width: 16),
-          Text(
-            '${library.trackCount} songs · ${library.albums.length} albums',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// `PLAYING  repeat list  shuffle off       space play/pause  right-click …`
-class _StatusLine extends StatelessWidget {
-  const _StatusLine();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
-    final player = context.watch<PlayerModel>();
-
-    final (badge, badgeColor) = player.isPlaying
-        ? ('PLAYING', c.ok)
-        : player.hasTrack
-        ? ('PAUSED', c.accent)
-        : ('STOPPED', c.textDim);
-    final repeat = switch (player.repeat) {
-      RepeatMode.off => 'off',
-      RepeatMode.all => 'list',
-      RepeatMode.one => 'one',
-    };
-
-    TextSpan setting(String name, String value) => TextSpan(
-      text: '$name ',
-      children: [TextSpan(text: value, style: TextStyle(color: c.text))],
-    );
-    TextSpan hint(String key, String action) => TextSpan(
-      children: [
-        TextSpan(text: key, style: TextStyle(color: c.key)),
-        TextSpan(text: ' $action'),
-      ],
-    );
-    const gap = TextSpan(text: '   ');
-
-    return DefaultTextStyle.merge(
-      style: TextStyle(fontSize: 12, color: c.textDim),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          children: [
-            Container(
-              color: badgeColor,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                badge,
-                style: TextStyle(
-                  color: c.background,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(width: 18),
-            Text.rich(
-              TextSpan(
-                children: [
-                  setting('repeat', repeat),
-                  gap,
-                  setting('shuffle', player.shuffle ? 'on' : 'off'),
-                ],
-              ),
-            ),
-            const SizedBox(width: 18),
-            // The only flex child, so it takes all the slack and the hints
-            // sit against the right edge at any width. (Pairing it with
-            // another flex child split the slack between the two, leaving
-            // the hints adrift mid-line.) They are also the first thing to
-            // ellipsise when space runs out.
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    hint('space', 'play/pause'),
-                    if (constraints.maxWidth >= 720) ...[
-                      gap,
-                      hint('right-click', 'track menu'),
-                    ],
-                  ],
-                ),
-                textAlign: TextAlign.right,
-              ),
-            ),
-          ],
-        ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 46),
+      child: Glass(
+        borderRadius: BorderRadius.circular(23),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: prompt,
       ),
     );
   }
@@ -649,6 +536,7 @@ class _StatusLine extends StatelessWidget {
 class _Sidebar extends StatelessWidget {
   final _Section section;
   final ValueChanged<_Section> onSelect;
+  final VoidCallback onSearch;
 
   /// Icons only, for widths where the labels would crowd the library.
   final bool compact;
@@ -656,70 +544,154 @@ class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.section,
     required this.onSelect,
+    required this.onSearch,
     this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final library = context.watch<LibraryModel>();
     final themeController = context.watch<ThemeController>();
     final themeLabel = themeController.isDark ? 'Light mode' : 'Dark mode';
+    final themeIcon = themeController.isDark
+        ? Icons.light_mode_rounded
+        : Icons.dark_mode_rounded;
+
+    final items = [
+      _NavItem(
+        icon: Icons.music_note_rounded,
+        label: 'Songs',
+        count: library.trackCount,
+        selected: section == _Section.allSongs,
+        compact: compact,
+        onTap: () => onSelect(_Section.allSongs),
+      ),
+      const SizedBox(height: 2),
+      _NavItem(
+        icon: Icons.album_rounded,
+        label: 'Albums',
+        count: library.albums.length,
+        selected: section == _Section.albums,
+        compact: compact,
+        onTap: () => onSelect(_Section.albums),
+      ),
+    ];
 
     return SizedBox(
-      width: compact ? 72 : 200,
-      child: TerminalPanel(
-        title: compact ? null : 'library',
-        padding: const EdgeInsets.fromLTRB(8, 9, 8, 8),
+      width: compact ? 72 : 232,
+      child: Glass(
+        borderRadius: BorderRadius.circular(26),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 12,
+          vertical: 18,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _NavItem(
-              icon: Icons.library_music_sharp,
-              label: 'All Songs',
-              count: library.trackCount,
-              selected: section == _Section.allSongs,
-              compact: compact,
-              onTap: () => onSelect(_Section.allSongs),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 8),
+              child: compact
+                  ? const Center(child: MewsicMark(size: 30))
+                  : Row(
+                      children: [
+                        const MewsicMark(size: 28),
+                        const SizedBox(width: 10),
+                        Text(
+                          'mewsic',
+                          style: sleeveDisplay(24, color: s.text),
+                        ),
+                      ],
+                    ),
             ),
-            const SizedBox(height: 2),
-            _NavItem(
-              icon: Icons.album_sharp,
-              label: 'Albums',
-              count: library.albums.length,
-              selected: section == _Section.albums,
-              compact: compact,
-              onTap: () => onSelect(_Section.albums),
-            ),
-            const Spacer(),
+            const SizedBox(height: 22),
             if (compact)
-              IconButton(
-                onPressed: themeController.toggle,
-                icon: const ThemeGlyph(size: 18),
-                tooltip: themeLabel,
-                color: c.textDim,
+              _NavItem(
+                icon: Icons.search_rounded,
+                label: 'Search',
+                selected: false,
+                compact: true,
+                onTap: onSearch,
               )
             else
-              InkWell(
-                onTap: themeController.toggle,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      ThemeGlyph(color: c.textDim),
-                      const SizedBox(width: 8),
-                      Text(
-                        themeLabel.toLowerCase(),
-                        style: TextStyle(color: c.textDim),
-                      ),
-                    ],
+              _SearchButton(onTap: onSearch),
+            const SizedBox(height: 18),
+            ...items,
+            const Spacer(),
+            if (compact)
+              Center(
+                child: IconButton(
+                  onPressed: themeController.toggle,
+                  icon: Icon(themeIcon, size: 20),
+                  tooltip: themeLabel,
+                  color: s.dim,
+                ),
+              )
+            else
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: themeController.toggle,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(themeIcon, size: 18, color: s.dim),
+                        const SizedBox(width: 10),
+                        Text(themeLabel, style: sleeveBody(14, color: s.dim)),
+                      ],
+                    ),
                   ),
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The sidebar's search button: focuses the play-by-name field.
+class _SearchButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _SearchButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    return Material(
+      color: s.hover,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: s.glassRim),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, size: 18, color: s.dim),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Search', style: sleeveBody(14, color: s.dim)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                decoration: BoxDecoration(
+                  color: s.hover,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text('/', style: sleeveBody(12, color: s.dim)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -728,10 +700,8 @@ class _Sidebar extends StatelessWidget {
 
 class _NavItem extends StatelessWidget {
   final IconData icon;
-
-  /// Title case; shown lowercase, and kept as is for the rail's tooltip.
   final String label;
-  final int count;
+  final int? count;
   final bool selected;
   final bool compact;
   final VoidCallback onTap;
@@ -739,70 +709,63 @@ class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.icon,
     required this.label,
-    required this.count,
     required this.selected,
     required this.onTap,
+    this.count,
     this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
+    final fg = selected ? s.mew : s.soft;
 
-    if (compact) {
-      return Material(
-        color: selected ? c.selection : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Tooltip(
+    final Widget content = compact
+        ? Tooltip(
             message: label,
             child: SizedBox(
               height: 44,
-              child: Icon(
-                icon,
-                size: 20,
-                color: selected ? c.accent : c.text2,
-              ),
+              child: Icon(icon, size: 22, color: fg),
             ),
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: selected ? c.selection : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: selected ? c.accent : c.text2),
+          )
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             child: Row(
               children: [
-                // Two cells either way, so the labels line up.
-                Text(selected ? '▸ ' : '  '),
+                Icon(icon, size: 20, color: fg),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    label.toLowerCase(),
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: sleeveBody(
+                      14,
+                      weight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: fg,
+                    ),
                   ),
                 ),
-                Text(
-                  '$count',
-                  style: TextStyle(color: selected ? c.accent : c.textDim),
-                ),
+                if (count != null)
+                  Text('$count', style: sleeveBody(13, color: s.faint)),
               ],
             ),
-          ),
-        ),
+          );
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? s.mewSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, child: content),
       ),
     );
   }
 }
 
-/// The phone's two section tabs, `songs` / `albums`, in place of a Material
-/// navigation bar.
+/// The phone's section tabs in a floating glass capsule.
 class _PhoneTabs extends StatelessWidget {
   final _Section section;
   final ValueChanged<_Section> onSelect;
@@ -811,28 +774,36 @@ class _PhoneTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
 
-    Widget tab(String label, _Section target) {
+    Widget tab(String label, IconData icon, _Section target) {
       final selected = section == target;
+      final fg = selected ? s.mew : s.dim;
       return Expanded(
         child: Semantics(
           selected: selected,
           button: true,
           child: Material(
-            color: selected ? c.selection : Colors.transparent,
+            color: selected ? s.mewSoft : Colors.transparent,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => onSelect(target),
               child: SizedBox(
-                height: 44,
-                child: Center(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: selected ? c.accent : c.textDim,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                height: 52,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 22, color: fg),
+                    Text(
+                      label,
+                      style: sleeveBody(
+                        11,
+                        weight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: fg,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -841,21 +812,15 @@ class _PhoneTabs extends StatelessWidget {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: c.background,
-        border: Border(top: BorderSide(color: c.border)),
-      ),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            tab('songs', _Section.allSongs),
-            const SizedBox(width: 8),
-            tab('albums', _Section.albums),
-          ],
-        ),
+    return Glass(
+      borderRadius: BorderRadius.circular(32),
+      padding: const EdgeInsets.all(6),
+      child: Row(
+        children: [
+          tab('Songs', Icons.music_note_rounded, _Section.allSongs),
+          const SizedBox(width: 4),
+          tab('Albums', Icons.album_rounded, _Section.albums),
+        ],
       ),
     );
   }

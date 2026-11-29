@@ -2,20 +2,15 @@ import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:provider/provider.dart';
 
 import '../../../core/player/player_model.dart';
-import '../../theme.dart';
-import '../terminal_widgets.dart';
+import '../../sleeve.dart';
 
-// The transport as mono glyphs: `⤮  |◂  ❚❚  ▸|  ↻`. Shuffle, repeat and the
-// pause bars are not in JetBrains Mono, so those are square Material icons
-// and a drawn glyph instead.
-
-/// Accent-filled square block: `▶` while paused, `❚❚` while playing. Sized
-/// by the caller: a compact block in the player bar, 88×52 on the phone
-/// sheet, 44×44 in the mini player.
+/// The round play/pause button. Filled with the text colour in the library
+/// chrome; Now Playing passes the album's accent as [fill] and the matching
+/// [onFill] for the glyph.
 class PlayPauseButton extends StatelessWidget {
-  final double width;
-  final double height;
-  final double glyphSize;
+  final double size;
+  final Color? fill;
+  final Color? onFill;
 
   /// Mentions the Space shortcut in the tooltip; only true where a keyboard
   /// is likely.
@@ -23,42 +18,37 @@ class PlayPauseButton extends StatelessWidget {
 
   const PlayPauseButton({
     super.key,
-    this.width = 50,
-    this.height = 30,
-    this.glyphSize = 13,
+    this.size = 44,
+    this.fill,
+    this.onFill,
     this.showShortcut = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final player = context.watch<PlayerModel>();
     final enabled = player.hasTrack;
     final verb = player.isPlaying ? 'Pause' : 'Play';
-    final fg = enabled ? c.background : c.textDim;
+    final bg = enabled ? (fill ?? s.text) : s.raised;
+    final fg = enabled ? (onFill ?? s.ink) : s.faint;
 
     return Tooltip(
       message: showShortcut ? '$verb (Space)' : verb,
       child: Material(
-        color: enabled ? c.accent : c.selection,
+        color: bg,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? player.togglePlayPause : null,
-          hoverColor: Colors.white.withValues(alpha: 0.08),
+          hoverColor: fg.withValues(alpha: 0.08),
           child: SizedBox(
-            width: width,
-            height: height,
-            child: Center(
-              child: player.isPlaying
-                  ? PauseGlyph(size: glyphSize, color: fg)
-                  : Text(
-                      '▶',
-                      style: TextStyle(
-                        fontSize: glyphSize,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
-                        color: fg,
-                      ),
-                    ),
+            width: size,
+            height: size,
+            child: Icon(
+              player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: size * 0.5,
+              color: fg,
             ),
           ),
         ),
@@ -67,146 +57,146 @@ class PlayPauseButton extends StatelessWidget {
   }
 }
 
-/// Previous / next as `|◂` and `▸|`. [outlined] boxes them, for the phone
-/// sheet where they are primary controls.
+/// Previous / next track.
 class SkipButton extends StatelessWidget {
   final bool forward;
-  final bool outlined;
-  final double? width;
-  final double? height;
-  final double fontSize;
+  final double size;
+  final Color? color;
 
-  const SkipButton.previous({
-    super.key,
-    this.outlined = false,
-    this.width,
-    this.height,
-    this.fontSize = 13,
-  }) : forward = false;
+  const SkipButton.previous({super.key, this.size = 40, this.color})
+    : forward = false;
 
-  const SkipButton.next({
-    super.key,
-    this.outlined = false,
-    this.width,
-    this.height,
-    this.fontSize = 13,
-  }) : forward = true;
+  const SkipButton.next({super.key, this.size = 40, this.color})
+    : forward = true;
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final player = context.watch<PlayerModel>();
     final enabled = player.hasTrack;
-    return GlyphButton(
+    return RoundIconButton(
       tooltip: forward ? 'Next' : 'Previous',
-      outlined: outlined,
-      width: width,
-      height: height,
+      icon: forward ? Icons.skip_next_rounded : Icons.skip_previous_rounded,
+      size: size,
+      iconSize: size * 0.62,
+      color: enabled ? (color ?? s.text) : s.faint,
       onPressed: enabled ? (forward ? player.next : player.previous) : null,
-      child: Text(
-        forward ? '▸|' : '|◂',
-        style: TextStyle(
-          fontSize: fontSize,
-          color: enabled ? c.text : c.textFaint,
-        ),
-      ),
     );
   }
 }
 
+/// Toggles shuffle; lit in [accent] while it is on.
 class ShuffleButton extends StatelessWidget {
-  /// Square tap target; null keeps the compact padded size of the bar.
-  final double? extent;
-  final double glyphSize;
+  final double size;
+  final Color? color;
+  final Color? accent;
 
-  const ShuffleButton({super.key, this.extent, this.glyphSize = 15});
+  const ShuffleButton({super.key, this.size = 40, this.color, this.accent});
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final player = context.watch<PlayerModel>();
-    return GlyphButton(
+    return RoundIconButton(
       tooltip: player.shuffle ? 'Shuffle: on' : 'Shuffle: off',
-      width: extent,
-      height: extent,
+      icon: Icons.shuffle_rounded,
+      size: size,
+      iconSize: size * 0.48,
+      color: player.shuffle ? (accent ?? s.mew) : (color ?? s.dim),
       onPressed: player.toggleShuffle,
-      child: ShuffleGlyph(
-        size: glyphSize,
-        color: player.shuffle ? c.accent : c.textDim,
-      ),
+      lit: player.shuffle,
     );
   }
 }
 
+/// Cycles repeat off → list → one; lit in [accent] unless off.
 class RepeatButton extends StatelessWidget {
-  final double? extent;
-  final double glyphSize;
+  final double size;
+  final Color? color;
+  final Color? accent;
 
-  const RepeatButton({super.key, this.extent, this.glyphSize = 15});
+  const RepeatButton({super.key, this.size = 40, this.color, this.accent});
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final player = context.watch<PlayerModel>();
     final (icon, tooltip) = switch (player.repeat) {
-      RepeatMode.off => (Icons.repeat_sharp, 'Repeat: off'),
-      RepeatMode.all => (Icons.repeat_sharp, 'Repeat: list'),
-      RepeatMode.one => (Icons.repeat_one_sharp, 'Repeat: one'),
+      RepeatMode.off => (Icons.repeat_rounded, 'Repeat: off'),
+      RepeatMode.all => (Icons.repeat_rounded, 'Repeat: list'),
+      RepeatMode.one => (Icons.repeat_one_rounded, 'Repeat: one'),
     };
-    return GlyphButton(
+    final on = player.repeat != RepeatMode.off;
+    return RoundIconButton(
       tooltip: tooltip,
-      width: extent,
-      height: extent,
+      icon: icon,
+      size: size,
+      iconSize: size * 0.48,
+      color: on ? (accent ?? s.mew) : (color ?? s.dim),
       onPressed: player.cycleRepeat,
-      child: Icon(
-        icon,
-        size: glyphSize,
-        color: player.repeat == RepeatMode.off ? c.textDim : c.accent,
-      ),
+      lit: on,
     );
   }
 }
 
-/// A flat, square button around a glyph, optionally outlined. Without a
-/// [width]/[height] it pads the glyph like the player bar's text buttons.
-class GlyphButton extends StatelessWidget {
+/// A round, borderless icon button with a tooltip. [lit] adds a small dot
+/// under the icon, so an on state does not rely on colour alone.
+class RoundIconButton extends StatelessWidget {
   final String tooltip;
+  final IconData icon;
   final VoidCallback? onPressed;
-  final Widget child;
-  final bool outlined;
-  final double? width;
-  final double? height;
+  final double size;
+  final double iconSize;
+  final Color? color;
+  final Color? background;
+  final bool lit;
 
-  const GlyphButton({
+  const RoundIconButton({
     super.key,
     required this.tooltip,
+    required this.icon,
     required this.onPressed,
-    required this.child,
-    this.outlined = false,
-    this.width,
-    this.height,
+    this.size = 40,
+    this.iconSize = 20,
+    this.color,
+    this.background,
+    this.lit = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
+    final fg = color ?? s.dim;
     return Tooltip(
       message: tooltip,
       child: Material(
-        type: MaterialType.transparency,
-        shape: outlined
-            ? RoundedRectangleBorder(side: BorderSide(color: c.borderStrong))
-            : null,
+        color: background ?? Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
-          child: Container(
-            width: width,
-            height: height,
-            padding: width == null
-                ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
-                : null,
-            alignment: Alignment.center,
-            child: child,
+          hoverColor: s.hover,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(icon, size: iconSize, color: fg),
+                if (lit)
+                  Positioned(
+                    bottom: size * 0.12,
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: fg,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

@@ -9,8 +9,7 @@ import '../../core/models/track.dart';
 import '../../core/player/player_model.dart';
 import '../../platform/lyrics_store.dart';
 import '../../platform/settings_store.dart';
-import '../theme.dart';
-import 'terminal_widgets.dart';
+import '../sleeve.dart';
 
 /// Whether Now Playing lists the queue or the lyrics under the cover. One
 /// choice for the docked panel and the phone sheet, remembered across
@@ -31,9 +30,8 @@ class LyricsToggle extends ChangeNotifier {
   }
 }
 
-/// `UP NEXT  LYRICS ──── 3/53`: the heading over the queue, with the lyrics
-/// as a second tab. The chosen tab is lit; the queue position only shows
-/// while the queue does.
+/// The switch between the queue and the lyrics under the cover: a small
+/// segmented pill, with the queue position beside it while the queue shows.
 class UpNextTabs extends StatelessWidget {
   /// The queue position, `3/53`.
   final String trailing;
@@ -41,29 +39,38 @@ class UpNextTabs extends StatelessWidget {
   /// 44 on a phone so each tab is a comfortable tap target.
   final double minHeight;
 
-  const UpNextTabs({super.key, required this.trailing, this.minHeight = 0});
+  const UpNextTabs({super.key, required this.trailing, this.minHeight = 36});
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final toggle = context.watch<LyricsToggle>();
-    final style = columnHeadingStyle(context);
 
     Widget tab(String label, {required bool lyrics}) {
       final selected = toggle.showLyrics == lyrics;
-      return InkWell(
-        onTap: () => toggle.show(lyrics: lyrics),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: minHeight),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Center(
-              widthFactor: 1,
-              child: Text(
-                label,
-                style: style.copyWith(
-                  color: selected ? c.accent : c.textDim,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+      return Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected ? s.text : Colors.transparent,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => toggle.show(lyrics: lyrics),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minHeight - 8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    style: sleeveBody(
+                      13,
+                      weight: FontWeight.w600,
+                      color: selected ? s.ink : s.text,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -74,19 +81,30 @@ class UpNextTabs extends StatelessWidget {
 
     return Row(
       children: [
-        // The tabs' own padding would push UP NEXT off the left edge the
-        // rest of the column lines up on.
-        Transform.translate(
-          offset: const Offset(-4, 0),
-          child: tab('UP NEXT', lyrics: false),
+        // Shrinks rather than overflows in a narrow panel.
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(minHeight),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  tab('Up next', lyrics: false),
+                  tab('Lyrics', lyrics: true),
+                ],
+              ),
+            ),
+          ),
         ),
-        tab('LYRICS', lyrics: true),
-        const SizedBox(width: 8),
-        Expanded(child: Container(height: 1, color: c.border)),
-        if (!toggle.showLyrics) ...[
-          const SizedBox(width: 8),
-          Text(trailing, style: style),
-        ],
+        const SizedBox(width: 12),
+        if (!toggle.showLyrics)
+          Text(trailing, style: sleeveBody(12, color: s.dim)),
       ],
     );
   }
@@ -217,13 +235,13 @@ class _LyricsViewState extends State<LyricsView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     return LayoutBuilder(
       builder: (context, box) => FutureBuilder<LyricsLookup>(
         future: _lyrics,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return _Note('looking for lyrics…', color: c.textDim);
+            return _Note('Looking for lyrics…', color: s.dim);
           }
           final lyrics = _loaded ?? snap.data?.lyrics;
           if (lyrics == null) {
@@ -233,15 +251,15 @@ class _LyricsViewState extends State<LyricsView> {
               return InkWell(
                 onTap: () => setState(() => _load(retrying: true)),
                 child: _Note(
-                  "couldn't reach lrclib.net\ntap to try again",
-                  color: c.textDim,
+                  "Couldn't reach lrclib.net\nTap to try again",
+                  color: s.dim,
                 ),
               );
             }
-            return _Note('no lyrics found', color: c.textDim);
+            return _Note('No lyrics found', color: s.dim);
           }
           if (lyrics.instrumental) {
-            return _Note('instrumental', color: c.textDim);
+            return _Note('Instrumental', color: s.dim);
           }
           return _lines(context, lyrics, box.maxHeight);
         },
@@ -250,7 +268,7 @@ class _LyricsViewState extends State<LyricsView> {
   }
 
   Widget _lines(BuildContext context, Lyrics lyrics, double height) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final synced = lyrics.isSynced;
     final player = context.read<PlayerModel>();
 
@@ -274,14 +292,9 @@ class _LyricsViewState extends State<LyricsView> {
               _Line(
                 key: i < _lineKeys.length ? _lineKeys[i] : null,
                 text: lyrics.lines[i].text,
-                color: !synced
-                    ? c.text
-                    : i == _current
-                    ? c.accent
-                    : i < _current
-                    ? c.textDim
-                    : c.text2,
-                bold: synced && i == _current,
+                color: !synced || i == _current
+                    ? s.text
+                    : s.text.withValues(alpha: i < _current ? 0.42 : 0.64),
                 onTap: synced
                     ? () {
                         _scrolledByHand = null;
@@ -292,10 +305,10 @@ class _LyricsViewState extends State<LyricsView> {
             Padding(
               padding: const EdgeInsets.only(top: 14),
               child: Text(switch (lyrics.source) {
-                LyricsSource.file => 'lyrics · .lrc file',
-                LyricsSource.embedded => 'lyrics · from the song file',
-                LyricsSource.lrclib => 'lyrics · lrclib.net',
-              }, style: TextStyle(fontSize: 11, color: c.textFaint)),
+                LyricsSource.file => 'Lyrics from an .lrc file',
+                LyricsSource.embedded => 'Lyrics from the song file',
+                LyricsSource.lrclib => 'Lyrics from lrclib.net',
+              }, style: sleeveBody(12, color: s.faint)),
             ),
           ],
         ),
@@ -307,29 +320,22 @@ class _LyricsViewState extends State<LyricsView> {
 class _Line extends StatelessWidget {
   final String text;
   final Color color;
-  final bool bold;
   final VoidCallback? onTap;
 
-  const _Line({
-    super.key,
-    required this.text,
-    required this.color,
-    required this.bold,
-    this.onTap,
-  });
+  const _Line({super.key, required this.text, required this.color, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final line = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Text(
         // A gap between verses in timed lyrics; a stanza break in plain.
         text.isEmpty ? (onTap == null ? '' : '…') : text,
-        style: TextStyle(
-          fontSize: 15,
-          height: 1.4,
+        style: sleeveDisplay(
+          20,
+          weight: FontWeight.w700,
           color: color,
-          fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+          height: 1.25,
         ),
       ),
     );
@@ -352,7 +358,7 @@ class _Note extends StatelessWidget {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: TextStyle(color: color),
+      style: sleeveBody(14, color: color),
     ),
   );
 }

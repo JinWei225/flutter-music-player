@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../core/library/library_model.dart';
+import '../../core/models/track.dart';
+import '../sleeve.dart';
 import '../theme.dart';
+import 'album_art.dart';
 import 'phone_header.dart';
-import 'terminal_widgets.dart';
+import 'player/transport_buttons.dart';
+import 'sleeve_widgets.dart';
 
 /// Width below which the album column is dropped, then the artist column.
 /// Rows and their header both measure their own width against these, so the
@@ -20,13 +24,17 @@ const int kArtistFlex = 14;
 const int kAlbumFlex = 14;
 
 /// Fixed columns either side of the text ones, and the gap between columns.
-const double kNumberWidth = 40;
-const double kTimeWidth = 56;
-const double kActionsWidth = 32;
-const double kColumnGap = 12;
+const double kNumberWidth = 32;
+const double kArtSize = 40;
+const double kTimeWidth = 52;
+const double kActionsWidth = 40;
+const double kColumnGap = 14;
 
 /// Padding shared by [TrackRow] and [TrackListHeader] in the table layout.
-const EdgeInsets kRowPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 4);
+const EdgeInsets kRowPadding = EdgeInsets.symmetric(
+  horizontal: 10,
+  vertical: 6,
+);
 
 /// `↑` / `↓` for a sort direction, as shown in the sort button and the
 /// column heading.
@@ -49,6 +57,10 @@ class TrackRow extends StatefulWidget {
   final VoidCallback? onPlayNext;
   final VoidCallback? onEdit;
 
+  /// Shows this track's cover beside the title. Left out where every row
+  /// shares one cover, as on an album's page.
+  final Track? art;
+
   const TrackRow({
     super.key,
     required this.leading,
@@ -60,6 +72,7 @@ class TrackRow extends StatefulWidget {
     this.album,
     this.onPlayNext,
     this.onEdit,
+    this.art,
   });
 
   bool get hasMenu => onPlayNext != null || onEdit != null;
@@ -71,7 +84,6 @@ class TrackRow extends StatefulWidget {
 class _TrackRowState extends State<TrackRow> {
   bool _hovered = false;
 
-  /// Pops the row menu at [at] (global).
   Future<void> _showMenu(Offset at) async {
     final choice = await showTrackMenu(
       context,
@@ -91,7 +103,7 @@ class _TrackRowState extends State<TrackRow> {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -107,19 +119,22 @@ class _TrackRowState extends State<TrackRow> {
         ].join(' · ');
 
         final current = widget.isCurrent;
-        final fg = current ? c.accent : c.text;
-        final dim = current ? c.accent : c.textDim;
+        final fg = current ? s.mew : s.text;
 
-        final marker = current
-            ? Text('▶', style: TextStyle(color: c.ok))
+        final Widget marker = current
+            ? const Center(child: PlayingBars())
             : _hovered
             ? Tooltip(
                 message: 'Play',
-                child: Text('▶', style: TextStyle(color: c.text2)),
+                child: Icon(Icons.play_arrow_rounded, size: 20, color: s.text),
               )
             : Text(
-                widget.leading.padLeft(2, '0'),
-                style: TextStyle(color: c.textFaint),
+                widget.leading,
+                textAlign: TextAlign.center,
+                style: sleeveBody(
+                  13,
+                  color: s.faint,
+                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
               );
 
         final title = Column(
@@ -130,17 +145,14 @@ class _TrackRowState extends State<TrackRow> {
               widget.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: fg,
-                fontWeight: current ? FontWeight.w700 : FontWeight.w400,
-              ),
+              style: sleeveBody(14, weight: FontWeight.w600, color: fg),
             ),
             if (subtitle.isNotEmpty)
               Text(
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: dim),
+                style: sleeveBody(12, color: s.dim),
               ),
           ],
         );
@@ -148,21 +160,46 @@ class _TrackRowState extends State<TrackRow> {
         final time = Text(
           formatDuration(widget.duration),
           textAlign: TextAlign.right,
-          style: TextStyle(
-            fontSize: phone ? 12 : 13,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: dim,
-          ),
+          style: sleeveBody(
+            phone ? 12 : 13,
+            color: s.dim,
+          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         );
+
+        final art = widget.art == null
+            ? null
+            : AlbumArt(size: kArtSize, track: widget.art, radius: 8);
 
         final Widget row;
         if (phone) {
           row = Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
-                SizedBox(width: 28, child: marker),
-                const SizedBox(width: 10),
+                if (art != null) ...[
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      art,
+                      if (current)
+                        Container(
+                          width: kArtSize,
+                          height: kArtSize,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Center(
+                            child: PlayingBars(color: Colors.white),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 12),
+                ] else ...[
+                  SizedBox(width: 28, child: marker),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(child: title),
                 const SizedBox(width: 10),
                 time,
@@ -176,7 +213,7 @@ class _TrackRowState extends State<TrackRow> {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: dim),
+              style: sleeveBody(13, color: s.dim),
             ),
           );
           row = Padding(
@@ -185,6 +222,7 @@ class _TrackRowState extends State<TrackRow> {
               children: [
                 SizedBox(width: kNumberWidth, child: marker),
                 const SizedBox(width: kColumnGap),
+                if (art != null) ...[art, const SizedBox(width: kColumnGap)],
                 Expanded(flex: kTitleFlex, child: title),
                 if (showArtist) ...[
                   const SizedBox(width: kColumnGap),
@@ -199,8 +237,9 @@ class _TrackRowState extends State<TrackRow> {
                 const SizedBox(width: kColumnGap),
                 SizedBox(
                   width: kActionsWidth,
+                  height: kActionsWidth,
                   child: _hovered && widget.hasMenu
-                      ? Center(child: _MoreButton(onShowMenu: _showMenu))
+                      ? _MoreButton(onShowMenu: _showMenu)
                       : null,
                 ),
               ],
@@ -224,12 +263,15 @@ class _TrackRowState extends State<TrackRow> {
             // Opaque so the gaps between columns and the padding count as the
             // row, not just the text.
             behavior: HitTestBehavior.opaque,
-            child: ColoredBox(
-              color: current
-                  ? c.playingRow
-                  : _hovered
-                  ? c.hover
-                  : Colors.transparent,
+            child: Container(
+              decoration: BoxDecoration(
+                color: current
+                    ? s.mewSoft
+                    : _hovered
+                    ? s.hover
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
               child: row,
             ),
           ),
@@ -239,7 +281,6 @@ class _TrackRowState extends State<TrackRow> {
   }
 }
 
-/// The outlined `⋯` that opens a row's menu, shown while the row is hovered.
 class _MoreButton extends StatelessWidget {
   final ValueChanged<Offset> onShowMenu;
 
@@ -247,43 +288,39 @@ class _MoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
-    return Tooltip(
-      message: 'More',
-      child: Material(
-        type: MaterialType.transparency,
-        shape: RoundedRectangleBorder(side: BorderSide(color: c.borderStrong)),
-        child: InkWell(
-          onTap: () {
-            final box = context.findRenderObject() as RenderBox;
-            onShowMenu(box.localToGlobal(Offset(0, box.size.height)));
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text('⋯', style: TextStyle(color: c.text, height: 1.4)),
-          ),
-        ),
+    final s = SleeveColors.of(context);
+    return Builder(
+      builder: (context) => RoundIconButton(
+        tooltip: 'More',
+        icon: Icons.more_horiz_rounded,
+        size: kActionsWidth,
+        iconSize: 20,
+        color: s.text,
+        background: s.hover,
+        onPressed: () {
+          final box = context.findRenderObject() as RenderBox;
+          onShowMenu(box.localToGlobal(Offset(0, box.size.height)));
+        },
       ),
     );
   }
 }
 
+/// What the row menu can do.
 enum TrackAction { playNext, edit }
 
-/// The context menu shared by the library rows and the queue rows, popped at
-/// [at] (global). Only the actions asked for are listed; the result is null
-/// when the menu is dismissed.
+/// Shows the row menu at [at], with the entries asked for. Returns the
+/// chosen action, or null when dismissed.
 Future<TrackAction?> showTrackMenu(
   BuildContext context,
   Offset at, {
   bool playNext = true,
   bool edit = false,
 }) {
-  final c = TerminalColors.of(context);
+  final s = SleeveColors.of(context);
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-  final height = isPhoneLayout(context) ? 44.0 : 32.0;
+  final height = isPhoneLayout(context) ? 48.0 : 40.0;
 
-  // ↳ and ✎ are missing from JetBrains Mono, so square icons stand in.
   PopupMenuItem<TrackAction> item(
     TrackAction value,
     IconData icon,
@@ -293,8 +330,8 @@ Future<TrackAction?> showTrackMenu(
     height: height,
     child: Row(
       children: [
-        Icon(icon, size: 15, color: c.textDim),
-        const SizedBox(width: 10),
+        Icon(icon, size: 18, color: s.dim),
+        const SizedBox(width: 12),
         Text(label),
       ],
     ),
@@ -306,25 +343,23 @@ Future<TrackAction?> showTrackMenu(
       at & const Size(1, 1),
       Offset.zero & overlay.size,
     ),
-    constraints: const BoxConstraints(minWidth: 200),
+    constraints: const BoxConstraints(minWidth: 220),
     items: [
       if (playNext)
-        item(
-          TrackAction.playNext,
-          Icons.subdirectory_arrow_right_sharp,
-          'play next',
-        ),
-      if (edit) item(TrackAction.edit, Icons.edit_sharp, 'edit info…'),
+        item(TrackAction.playNext, Icons.playlist_play_rounded, 'Play next'),
+      if (edit) item(TrackAction.edit, Icons.edit_rounded, 'Edit info…'),
     ],
   );
 }
 
-/// Column headings matching [TrackRow]'s table layout, dropping the same
-/// columns at the same widths, over a dashed rule. When [sortField] is given
-/// that column carries the sort arrow: `TITLE ↑`.
+/// The column headings over a track table, lined up with [TrackRow]'s
+/// columns, with the sorted column marked by an arrow.
 class TrackListHeader extends StatelessWidget {
   final bool showArtist;
   final bool showAlbum;
+
+  /// Leaves room for the covers that rows show beside their titles.
+  final bool showArt;
   final SortField? sortField;
   final SortDirection sortDirection;
 
@@ -332,16 +367,17 @@ class TrackListHeader extends StatelessWidget {
     super.key,
     this.showArtist = true,
     this.showAlbum = true,
+    this.showArt = false,
     this.sortField,
     this.sortDirection = SortDirection.ascending,
   });
 
   @override
   Widget build(BuildContext context) {
-    final style = columnHeadingStyle(context);
-    String heading(String name, SortField field) => sortField == field
-        ? '$name ${sortArrow(sortDirection)}'
-        : name;
+    final s = SleeveColors.of(context);
+    final style = sectionLabelStyle(context);
+    String heading(String name, SortField field) =>
+        sortField == field ? '$name ${sortArrow(sortDirection)}' : name;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -358,8 +394,12 @@ class TrackListHeader extends StatelessWidget {
                 style: style,
                 child: Row(
                   children: [
-                    const SizedBox(width: kNumberWidth, child: Text('#')),
+                    const SizedBox(
+                      width: kNumberWidth,
+                      child: Text('#', textAlign: TextAlign.center),
+                    ),
                     const SizedBox(width: kColumnGap),
+                    if (showArt) const SizedBox(width: kArtSize + kColumnGap),
                     Expanded(
                       flex: kTitleFlex,
                       child: Text(heading('TITLE', SortField.title)),
@@ -388,7 +428,7 @@ class TrackListHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const DashedRule(),
+            Divider(color: s.glassRim, height: 1),
           ],
         );
       },

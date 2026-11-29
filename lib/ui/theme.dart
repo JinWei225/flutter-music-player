@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../platform/settings_store.dart';
+import 'album_palette.dart';
 import 'sleeve.dart';
 
 /// Holds the light/dark choice and writes it through to storage.
@@ -24,16 +25,37 @@ class ThemeController extends ChangeNotifier {
 /// panels, Mewsic's orange as the one accent. Glass panels and the blurred
 /// cover behind them are widgets ([Glass]), not theme settings.
 class AppTheme {
-  static ThemeData get dark =>
-      _build(Brightness.dark, SleeveColors.dark, TerminalColors.dark);
-  static ThemeData get light =>
-      _build(Brightness.light, SleeveColors.light, TerminalColors.light);
+  static ThemeData get dark => _build(Brightness.dark, SleeveColors.dark);
+  static ThemeData get light => _build(Brightness.light, SleeveColors.light);
 
-  static ThemeData _build(
-    Brightness brightness,
-    SleeveColors s,
-    TerminalColors legacy,
-  ) {
+  /// The theme inside Now Playing, in either mode: light text on the
+  /// album's deep [AlbumPalette.background], with its accent standing in
+  /// for Mewsic's orange. Hovers and rules are translucent white so they
+  /// read on any album colour.
+  static ThemeData forAlbum(AlbumPalette p) {
+    const white = Color(0xFFFFFFFF);
+    final sleeve = SleeveColors.dark.copyWith(
+      ink: p.background,
+      surface: Color.lerp(p.background, white, 0.08),
+      raised: Color.lerp(p.background, white, 0.14),
+      line: white.withValues(alpha: 0.18),
+      text: white,
+      soft: white.withValues(alpha: 0.86),
+      dim: white.withValues(alpha: 0.72),
+      faint: white.withValues(alpha: 0.6),
+      mew: p.accent,
+      onMew: p.onAccent,
+      mewSoft: p.accent.withValues(alpha: 0.18),
+      hover: white.withValues(alpha: 0.08),
+      glassTop: white.withValues(alpha: 0.16),
+      glassBottom: white.withValues(alpha: 0.05),
+      glassRim: white.withValues(alpha: 0.2),
+      glassHighlight: white.withValues(alpha: 0.36),
+    );
+    return _build(Brightness.dark, sleeve);
+  }
+
+  static ThemeData _build(Brightness brightness, SleeveColors s) {
     final scheme = ColorScheme(
       brightness: brightness,
       primary: s.mew,
@@ -86,9 +108,6 @@ class AppTheme {
       fontFamily: kBodyFont,
     );
 
-    // Sizes match what each slot was before the redesign, so screens that
-    // have not been rebuilt yet keep their layout; they move to the Sleeve
-    // scale as each screen is redone.
     return base.copyWith(
       scaffoldBackgroundColor: s.ink,
       canvasColor: s.ink,
@@ -98,7 +117,7 @@ class AppTheme {
       highlightColor: s.hover,
       splashColor: Colors.transparent,
       splashFactory: NoSplash.splashFactory,
-      extensions: [s, legacy],
+      extensions: [s],
       textTheme: base.textTheme.copyWith(
         displayLarge: sleeveDisplay(32, color: s.text),
         displayMedium: sleeveDisplay(28, color: s.text),
@@ -289,263 +308,6 @@ class AppTheme {
       ),
     );
   }
-}
-
-/// The pre-redesign token names, kept so screens that have not been rebuilt
-/// yet still compile and pick up Sleeve colours. Each maps onto the Sleeve
-/// palette; new code reads [SleeveColors] instead, and this goes once the
-/// last screen has moved over.
-class TerminalColors extends ThemeExtension<TerminalColors> {
-  /// Scaffold, panels and sidebar: one flat ground.
-  final Color background;
-
-  /// Mini player, menus, tooltips.
-  final Color surfaceRaised;
-
-  /// Selected nav item, menu highlight, the queue toggle's fill.
-  final Color selection;
-  final Color hover;
-
-  /// Background of the row that is currently playing.
-  final Color playingRow;
-
-  /// Panel borders and dividers.
-  final Color border;
-
-  /// Outlined buttons and the empty part of progress/volume lines.
-  final Color borderStrong;
-
-  final Color text;
-  final Color text2;
-  final Color textDim;
-
-  /// Track numbers only; decorative, so it may sit below contrast minimums.
-  final Color textFaint;
-  final Color accent;
-
-  /// The playing marker and the PLAYING status badge.
-  final Color ok;
-
-  /// Key names in the status line.
-  final Color key;
-
-  /// Ground for a cover that has no art.
-  final Color artPlaceholder;
-
-  /// Rotating tints for album tiles without art.
-  final List<Color> albumTints;
-
-  const TerminalColors({
-    required this.background,
-    required this.surfaceRaised,
-    required this.selection,
-    required this.hover,
-    required this.playingRow,
-    required this.border,
-    required this.borderStrong,
-    required this.text,
-    required this.text2,
-    required this.textDim,
-    required this.textFaint,
-    required this.accent,
-    required this.ok,
-    required this.key,
-    required this.artPlaceholder,
-    required this.albumTints,
-  });
-
-  // Opaque stand-ins where the Sleeve token is translucent (hover, the
-  // playing row): the old widgets paint these as solid fills.
-  static const dark = TerminalColors(
-    background: Color(0xFF0F0E13), // ink
-    surfaceRaised: Color(0xFF1A1920), // surface
-    selection: Color(0xFF24222B), // raised
-    hover: Color(0xFF1C1B22), // hover over ink
-    playingRow: Color(0xFF35221F), // mewSoft over ink
-    border: Color(0xFF2A2932),
-    borderStrong: Color(0xFF34323D), // line
-    text: Color(0xFFF3F1F6),
-    text2: Color(0xFFD6D3DC), // soft
-    textDim: Color(0xFFA7A3B3), // dim
-    textFaint: Color(0xFF8A8693), // faint
-    accent: Color(0xFFFF8A5B), // mew
-    ok: Color(0xFFFF8A5B), // what is playing is marked in mew
-    key: Color(0xFFD6D3DC),
-    artPlaceholder: Color(0xFF24222B),
-    albumTints: [
-      Color(0xFFEBCB9F),
-      Color(0xFFF2994A),
-      Color(0xFFC8E04A),
-      Color(0xFF8FD3DB),
-      Color(0xFFE3B23C),
-    ],
-  );
-
-  static const light = TerminalColors(
-    background: Color(0xFFF7F6F9), // ink
-    surfaceRaised: Color(0xFFFFFFFF), // surface
-    selection: Color(0xFFEEECF2), // raised
-    hover: Color(0xFFEFEEF2), // hover over ink
-    playingRow: Color(0xFFF1E1DE), // mewSoft over ink
-    border: Color(0xFFDEDBE5), // line
-    borderStrong: Color(0xFFC9C5D1),
-    text: Color(0xFF17151C),
-    text2: Color(0xFF2E2B36), // soft
-    textDim: Color(0xFF5F5A6B), // dim
-    textFaint: Color(0xFF6E6979), // faint
-    accent: Color(0xFFC4481A), // mew
-    ok: Color(0xFFC4481A),
-    key: Color(0xFF2E2B36),
-    artPlaceholder: Color(0xFFEEECF2),
-    albumTints: [
-      Color(0xFF1F6E7A),
-      Color(0xFFB4562A),
-      Color(0xFF5E7A1F),
-      Color(0xFF7A4A8C),
-      Color(0xFF9A6A12),
-    ],
-  );
-
-  static TerminalColors of(BuildContext context) =>
-      Theme.of(context).extension<TerminalColors>()!;
-
-  @override
-  TerminalColors copyWith({
-    Color? background,
-    Color? surfaceRaised,
-    Color? selection,
-    Color? hover,
-    Color? playingRow,
-    Color? border,
-    Color? borderStrong,
-    Color? text,
-    Color? text2,
-    Color? textDim,
-    Color? textFaint,
-    Color? accent,
-    Color? ok,
-    Color? key,
-    Color? artPlaceholder,
-    List<Color>? albumTints,
-  }) => TerminalColors(
-    background: background ?? this.background,
-    surfaceRaised: surfaceRaised ?? this.surfaceRaised,
-    selection: selection ?? this.selection,
-    hover: hover ?? this.hover,
-    playingRow: playingRow ?? this.playingRow,
-    border: border ?? this.border,
-    borderStrong: borderStrong ?? this.borderStrong,
-    text: text ?? this.text,
-    text2: text2 ?? this.text2,
-    textDim: textDim ?? this.textDim,
-    textFaint: textFaint ?? this.textFaint,
-    accent: accent ?? this.accent,
-    ok: ok ?? this.ok,
-    key: key ?? this.key,
-    artPlaceholder: artPlaceholder ?? this.artPlaceholder,
-    albumTints: albumTints ?? this.albumTints,
-  );
-
-  @override
-  TerminalColors lerp(TerminalColors? other, double t) {
-    if (other == null) return this;
-    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
-    return TerminalColors(
-      background: l(background, other.background),
-      surfaceRaised: l(surfaceRaised, other.surfaceRaised),
-      selection: l(selection, other.selection),
-      hover: l(hover, other.hover),
-      playingRow: l(playingRow, other.playingRow),
-      border: l(border, other.border),
-      borderStrong: l(borderStrong, other.borderStrong),
-      text: l(text, other.text),
-      text2: l(text2, other.text2),
-      textDim: l(textDim, other.textDim),
-      textFaint: l(textFaint, other.textFaint),
-      accent: l(accent, other.accent),
-      ok: l(ok, other.ok),
-      key: l(key, other.key),
-      artPlaceholder: l(artPlaceholder, other.artPlaceholder),
-      albumTints: [
-        for (var i = 0; i < albumTints.length; i++)
-          l(albumTints[i], other.albumTints[i]),
-      ],
-    );
-  }
-}
-
-/// Paints a slider's track the way the mockups draw it in box characters:
-/// the played part as a heavy `━` line in the active colour, the rest as a
-/// light `─` line in the inactive one. Square ends, no thumb.
-class BoxCharTrackShape extends SliderTrackShape {
-  const BoxCharTrackShape();
-
-  @override
-  Rect getPreferredRect({
-    required RenderBox parentBox,
-    Offset offset = Offset.zero,
-    required SliderThemeData sliderTheme,
-    bool isEnabled = false,
-    bool isDiscrete = false,
-  }) {
-    final height = sliderTheme.trackHeight ?? 3;
-    final top = offset.dy + (parentBox.size.height - height) / 2;
-    return Rect.fromLTWH(offset.dx, top, parentBox.size.width, height);
-  }
-
-  @override
-  void paint(
-    PaintingContext context,
-    Offset offset, {
-    required RenderBox parentBox,
-    required SliderThemeData sliderTheme,
-    required Animation<double> enableAnimation,
-    required Offset thumbCenter,
-    Offset? secondaryOffset,
-    bool isEnabled = false,
-    bool isDiscrete = false,
-    required TextDirection textDirection,
-  }) {
-    final rect = getPreferredRect(
-      parentBox: parentBox,
-      offset: offset,
-      sliderTheme: sliderTheme,
-    );
-    paintBoxCharLine(
-      context.canvas,
-      rect,
-      fraction: rect.width == 0 ? 0 : (thumbCenter.dx - rect.left) / rect.width,
-      done: (isEnabled
-          ? sliderTheme.activeTrackColor
-          : sliderTheme.disabledActiveTrackColor)!,
-      rest: (isEnabled
-          ? sliderTheme.inactiveTrackColor
-          : sliderTheme.disabledInactiveTrackColor)!,
-    );
-  }
-}
-
-/// Draws a `━━━━───` progress line across [rect], filled to [fraction]. The
-/// heavy part takes the rect's full height; the light part a third of it.
-void paintBoxCharLine(
-  Canvas canvas,
-  Rect rect, {
-  required double fraction,
-  required Color done,
-  required Color rest,
-}) {
-  final f = fraction.clamp(0.0, 1.0);
-  final split = rect.left + rect.width * f;
-  final thin = (rect.height / 3).clamp(1.0, rect.height);
-  canvas.drawRect(
-    Rect.fromLTRB(split, rect.center.dy - thin / 2, rect.right,
-        rect.center.dy + thin / 2),
-    Paint()..color = rest,
-  );
-  canvas.drawRect(
-    Rect.fromLTRB(rect.left, rect.top, split, rect.bottom),
-    Paint()..color = done,
-  );
 }
 
 /// mm:ss, or h:mm:ss for anything over an hour.

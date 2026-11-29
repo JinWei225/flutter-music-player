@@ -2,110 +2,70 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../breakpoints.dart';
+import '../sleeve.dart';
 import '../theme.dart';
 import 'command_prompt.dart';
-import 'terminal_widgets.dart';
+import 'player/transport_buttons.dart';
+import 'sleeve_widgets.dart';
 
 /// True where the shell uses the phone layout. Pages ask this rather than
-/// measuring themselves, since on desktop they sit inside a panel that can be
-/// narrow too.
+/// measuring themselves, since on desktop they sit beside a sidebar and can
+/// be narrow too.
 bool isPhoneLayout(BuildContext context) =>
     MediaQuery.sizeOf(context).width < kCompactBreakpoint;
 
-/// The phone's top line, `mewsic ~/songs`, with an optional control (the
-/// sort menu) and the theme toggle on the right. The sidebar carries the
-/// toggle everywhere else.
-class PhoneTopLine extends StatelessWidget {
-  final String path;
+/// The top of a phone page: its big title, then round glass buttons for
+/// play-by-name, an optional page control (the sort menu) and the theme.
+/// The sidebar carries search and the theme everywhere else.
+class PhoneHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
   final Widget? trailing;
 
-  const PhoneTopLine({super.key, required this.path, this.trailing});
+  const PhoneHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final theme = context.watch<ThemeController>();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 4, 2),
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The whole line opens the command prompt: `mewsic ~/songs ❯`.
           Expanded(
-            child: Tooltip(
-              message: 'Play by name',
-              child: InkWell(
-                onTap: () => CommandSheet.show(context),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  alignment: Alignment.centerLeft,
-                  child: Text.rich(
-                    TextSpan(
-                      text: 'mewsic ',
-                      style: TextStyle(
-                        color: c.accent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: '$path ',
-                          style: TextStyle(
-                            color: c.textDim,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        const TextSpan(text: '❯'),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                ),
-              ),
-            ),
+            child: PageTitle(title: title, subtitle: subtitle, compact: true),
           ),
-          ?trailing,
-          IconButton(
-            onPressed: theme.toggle,
-            icon: const ThemeGlyph(size: 18),
-            color: c.textDim,
+          RoundIconButton(
+            tooltip: 'Play by name',
+            icon: Icons.search_rounded,
+            size: 44,
+            iconSize: 22,
+            color: s.text,
+            background: s.hover,
+            onPressed: () => CommandSheet.show(context),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+          const SizedBox(width: 6),
+          RoundIconButton(
             tooltip: theme.isDark ? 'Light mode' : 'Dark mode',
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            icon: theme.isDark
+                ? Icons.light_mode_rounded
+                : Icons.dark_mode_rounded,
+            size: 44,
+            iconSize: 20,
+            color: s.text,
+            background: s.hover,
+            onPressed: theme.toggle,
           ),
         ],
       ),
-    );
-  }
-}
-
-/// `all songs 16`: the phone's page heading with a dim count beside it.
-class PhoneHeading extends StatelessWidget {
-  final String title;
-  final String? count;
-
-  const PhoneHeading({super.key, required this.title, this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-          ),
-        ),
-        if (count != null) ...[
-          const SizedBox(width: 10),
-          Text(count!, style: TextStyle(fontSize: 14, color: c.textDim)),
-        ],
-      ],
     );
   }
 }

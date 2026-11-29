@@ -111,12 +111,59 @@ void main() {
     }
   });
 
-  testWidgets('both themes carry both palettes', (tester) async {
-    for (final theme in [AppTheme.dark, AppTheme.light]) {
+  test('text stays readable over the worst cover behind glass', () {
+    // A pure white cover behind dark mode, a pure black one behind light
+    // mode: the blurred glow at its brightest, under the veil, then the
+    // top of a glass panel's wash.
+    for (final (s, cover) in [
+      (SleeveColors.dark, const Color(0xFFFFFFFF)),
+      (SleeveColors.light, const Color(0xFF000000)),
+    ]) {
+      final glow = Color.from(
+        alpha: s.ambientOpacity,
+        red: cover.r * s.ambientCeiling,
+        green: cover.g * s.ambientCeiling,
+        blue: cover.b * s.ambientCeiling,
+      );
+      final backdrop = Color.alphaBlend(s.veil, Color.alphaBlend(glow, s.ink));
+      final glass = Color.alphaBlend(s.glassTop, backdrop);
+      for (final ground in [backdrop, glass]) {
+        for (final c in [s.text, s.soft, s.dim, s.faint]) {
+          expect(contrast(c, ground), greaterThanOrEqualTo(4.5));
+        }
+      }
+    }
+  });
+
+  testWidgets('every theme carries the Sleeve palette and faces', (
+    tester,
+  ) async {
+    final album = AppTheme.forAlbum(AlbumPalette.fallback);
+    for (final theme in [AppTheme.dark, AppTheme.light, album]) {
       expect(theme.extension<SleeveColors>(), isNotNull);
-      expect(theme.extension<TerminalColors>(), isNotNull);
       expect(theme.textTheme.bodyMedium!.fontFamily, kBodyFont);
       expect(theme.textTheme.displaySmall!.fontFamily, kDisplayFont);
+    }
+  });
+
+  test('the album theme swaps the accent and stays readable', () {
+    for (final p in [
+      AlbumPalette.fallback,
+      const AlbumPalette(
+        background: Color(0xFF0F2E34),
+        accent: Color(0xFFEBCB9F),
+        onAccent: Color(0xFF1B1A16),
+      ),
+    ]) {
+      final s = AppTheme.forAlbum(p).extension<SleeveColors>()!;
+      expect(s.mew, p.accent);
+      expect(s.onMew, p.onAccent);
+      expect(contrast(s.text, p.background), greaterThanOrEqualTo(4.5));
+      // dim and faint are translucent white: judge them as they land.
+      for (final c in [s.dim, s.faint]) {
+        final landed = Color.alphaBlend(c, p.background);
+        expect(contrast(landed, p.background), greaterThanOrEqualTo(4.5));
+      }
     }
   });
 

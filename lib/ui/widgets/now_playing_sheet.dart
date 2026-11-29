@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' hide RepeatMode;
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/player/player_model.dart';
-import '../theme.dart';
+import '../album_palette.dart';
+import '../sleeve.dart';
 import 'album_art.dart';
+import 'album_theme.dart';
 import 'edit_track_info_dialog.dart';
 import 'lyrics_view.dart';
 import 'player/queue_list.dart';
@@ -15,8 +17,9 @@ import 'player/volume_control.dart';
 import 'track_row.dart' show showTrackMenu, TrackAction;
 
 /// Full-screen player for compact layouts, where the bottom bar only has room
-/// for a mini player. Carries every control the desktop player bar has:
-/// seek, transport, shuffle, repeat, volume and the queue.
+/// for a mini player. Painted in the playing album's colours, and carrying
+/// every control the desktop player bar has: seek, transport, shuffle,
+/// repeat, volume, the queue and the lyrics.
 class NowPlayingSheet extends StatelessWidget {
   const NowPlayingSheet({super.key});
 
@@ -24,202 +27,175 @@ class NowPlayingSheet extends StatelessWidget {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    backgroundColor: Colors.transparent,
     builder: (_) => const NowPlayingSheet(),
   );
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
     final player = context.watch<PlayerModel>();
     final track = player.currentTrack;
     final edit = track == null ? null : editTrackAction(context, track);
 
-    // Material rather than a decorated Container: the queue rows paint their
-    // ink on the nearest Material ancestor.
-    return Material(
-      color: c.background,
-      child: SizedBox(
-        height: double.infinity,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Row(
-                children: [
-                  _BarButton(
-                    tooltip: 'Close Now Playing',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(
-                      '▾',
-                      style: TextStyle(fontSize: 16, color: c.text2),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      '┤ now playing ├',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: c.textDim),
-                    ),
-                  ),
-                  if (edit != null)
-                    Builder(
-                      builder: (context) => _BarButton(
-                        tooltip: 'Track options',
-                        onPressed: () async {
-                          final box = context.findRenderObject() as RenderBox;
-                          final choice = await showTrackMenu(
-                            context,
-                            box.localToGlobal(Offset(0, box.size.height)),
-                            playNext: false,
-                            edit: true,
-                          );
-                          if (choice == TrackAction.edit) edit();
-                        },
-                        child: Text('⋯', style: TextStyle(color: c.text2)),
+    return AlbumTheme(
+      track: track,
+      builder: (context, palette) {
+        final s = SleeveColors.of(context);
+        // Material rather than a decorated Container: the queue rows paint
+        // their ink on the nearest Material ancestor.
+        return Material(
+          color: palette.background,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            height: double.infinity,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  child: Row(
+                    children: [
+                      RoundIconButton(
+                        tooltip: 'Close Now Playing',
+                        icon: Icons.keyboard_arrow_down_rounded,
+                        size: 44,
+                        iconSize: 26,
+                        color: s.text,
+                        background: s.hover,
+                        onPressed: () => Navigator.of(context).maybePop(),
                       ),
-                    )
-                  else
-                    const SizedBox(width: 44),
-                ],
-              ),
-            ),
-            Expanded(
-              child: track == null
-                  ? Center(
-                      child: Text(
-                        'nothing playing',
-                        style: TextStyle(color: c.textDim),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              'PLAYING FROM ALBUM',
+                              style: sleeveBody(
+                                10,
+                                weight: FontWeight.w600,
+                                color: s.dim,
+                              ).copyWith(letterSpacing: 0.8),
+                            ),
+                            if (track != null)
+                              Text(
+                                track.album,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: sleeveBody(
+                                  14,
+                                  weight: FontWeight.w600,
+                                  color: s.text,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    )
-                  : _Body(player: player),
+                      if (edit != null)
+                        Builder(
+                          builder: (context) => RoundIconButton(
+                            tooltip: 'Track options',
+                            icon: Icons.more_horiz_rounded,
+                            size: 44,
+                            iconSize: 24,
+                            color: s.text,
+                            background: s.hover,
+                            onPressed: () async {
+                              final box =
+                                  context.findRenderObject() as RenderBox;
+                              final choice = await showTrackMenu(
+                                context,
+                                box.localToGlobal(Offset(0, box.size.height)),
+                                playNext: false,
+                                edit: true,
+                              );
+                              if (choice == TrackAction.edit) edit();
+                            },
+                          ),
+                        )
+                      else
+                        const SizedBox(width: 44),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: track == null
+                      ? Center(
+                          child: Text(
+                            'Nothing playing',
+                            style: sleeveBody(14, color: s.dim),
+                          ),
+                        )
+                      : _Body(player: player, palette: palette),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// A 44×44 glyph button for the sheet's top bar.
-class _BarButton extends StatelessWidget {
-  final String tooltip;
-  final VoidCallback onPressed;
-  final Widget child;
-
-  const _BarButton({
-    required this.tooltip,
-    required this.onPressed,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: InkWell(
-      onTap: onPressed,
-      child: SizedBox(width: 44, height: 44, child: Center(child: child)),
-    ),
-  );
-}
-
 class _Body extends StatelessWidget {
   final PlayerModel player;
+  final AlbumPalette palette;
 
-  const _Body({required this.player});
+  const _Body({required this.player, required this.palette});
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final track = player.currentTrack!;
-    final artSize = math.min(300.0, MediaQuery.sizeOf(context).width - 32);
+    final artSize = math.min(340.0, MediaQuery.sizeOf(context).width - 48);
     final queueLength = player.queueInPlayOrder.length;
-    final repeat = switch (player.repeat) {
-      RepeatMode.off => 'off',
-      RepeatMode.all => 'list',
-      RepeatMode.one => 'one',
-    };
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(child: AlbumArt(size: artSize, track: track)),
-          const SizedBox(height: 14),
+          Center(
+            child: AlbumArt(size: artSize, track: track, radius: 24),
+          ),
+          const SizedBox(height: 20),
           Text(
             track.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              height: 1.3,
-            ),
+            style: sleeveDisplay(28, color: s.text),
           ),
+          const SizedBox(height: 2),
           Text(
             track.artist,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: c.text2),
+            style: sleeveBody(15, color: s.soft),
           ),
-          Text(
-            track.album,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: c.textDim),
-          ),
-          const SizedBox(height: 10),
-          const SeekBar(remaining: true),
-          const SizedBox(height: 14),
-          const Row(
+          const SizedBox(height: 12),
+          SeekBar(remaining: true, color: palette.accent, timeColor: s.dim),
+          const SizedBox(height: 8),
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              ShuffleButton(extent: 44, glyphSize: 20),
-              SkipButton.previous(
-                outlined: true,
-                width: 56,
-                height: 52,
-                fontSize: 15,
+              ShuffleButton(size: 48, color: s.soft, accent: palette.accent),
+              SkipButton.previous(size: 56, color: s.text),
+              PlayPauseButton(
+                size: 72,
+                fill: palette.accent,
+                onFill: palette.onAccent,
               ),
-              PlayPauseButton(width: 88, height: 52, glyphSize: 17),
-              SkipButton.next(
-                outlined: true,
-                width: 56,
-                height: 52,
-                fontSize: 15,
-              ),
-              RepeatButton(extent: 44, glyphSize: 20),
+              SkipButton.next(size: 56, color: s.text),
+              RepeatButton(size: 48, color: s.soft, accent: palette.accent),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const Expanded(child: VolumeControl()),
-              const SizedBox(width: 16),
-              Text.rich(
-                TextSpan(
-                  text: 'repeat ',
-                  style: TextStyle(fontSize: 12, color: c.textDim),
-                  children: [
-                    TextSpan(
-                      text: repeat,
-                      style: TextStyle(
-                        color: player.repeat == RepeatMode.off
-                            ? c.text
-                            : c.accent,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          VolumeControl(color: s.soft),
+          const SizedBox(height: 18),
           UpNextTabs(
             trailing: '${player.currentQueuePosition + 1}/$queueLength',
             minHeight: 44,
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 8),
           if (context.watch<LyricsToggle>().showLyrics)
             // A box of its own inside the scrolling sheet: tall enough to
             // read along, short enough that the controls stay a flick away.
@@ -232,9 +208,9 @@ class _Body extends StatelessWidget {
             // content.
             const QueueList(
               shrinkWrap: true,
-              horizontalPadding: 0,
+              horizontalPadding: 8,
               padding: EdgeInsets.zero,
-              rowMinHeight: 44,
+              rowMinHeight: 52,
             ),
         ],
       ),

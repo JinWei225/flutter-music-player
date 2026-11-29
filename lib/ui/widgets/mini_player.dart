@@ -2,98 +2,107 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/player/player_model.dart';
-import '../theme.dart';
+import '../sleeve.dart';
 import 'album_art.dart';
+import 'album_theme.dart';
 import 'now_playing_sheet.dart';
 import 'player/transport_buttons.dart';
-import 'terminal_widgets.dart';
+import 'sleeve_widgets.dart';
 
-/// Compact-layout player strip: a progress line along the top edge, then the
-/// track and pause/next. Tapping it opens [NowPlayingSheet] with the full
-/// control set.
+/// Compact-layout player: a floating pill of glass tinted with the playing
+/// album's colour, holding the song and pause/next, with a thin progress
+/// line along its bottom edge. Tapping it opens [NowPlayingSheet] with the
+/// full control set.
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
     final player = context.watch<PlayerModel>();
     final track = player.currentTrack;
 
-    return Material(
-      color: c.surfaceRaised,
-      child: InkWell(
-        onTap: track == null ? null : () => NowPlayingSheet.show(context),
-        child: StreamBuilder<Duration>(
-          stream: player.positionStream,
-          builder: (context, snapshot) {
-            final position = snapshot.data ?? Duration.zero;
-            final total = track?.duration ?? Duration.zero;
-            final fraction = total.inMilliseconds > 0
-                ? position.inMilliseconds / total.inMilliseconds
-                : 0.0;
+    return AlbumTheme(
+      track: track,
+      builder: (context, palette) {
+        final s = SleeveColors.of(context);
+        return Glass(
+          borderRadius: BorderRadius.circular(22),
+          tint: palette.background.withValues(alpha: 0.78),
+          rim: Colors.white.withValues(alpha: 0.2),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: track == null ? null : () => NowPlayingSheet.show(context),
+              child: StreamBuilder<Duration>(
+                stream: player.positionStream,
+                builder: (context, snapshot) {
+                  final position = snapshot.data ?? Duration.zero;
+                  final total = track?.duration ?? Duration.zero;
+                  final fraction = total.inMilliseconds > 0
+                      ? position.inMilliseconds / total.inMilliseconds
+                      : 0.0;
 
-            return Container(
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: c.accent)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: 8,
-                    child: Center(child: BoxCharLine(fraction: fraction)),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 6),
-                    child: Row(
-                      children: [
-                        AlbumArt(
-                          size: 40,
-                          track: track,
-                          outline: c.borderStrong,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                track?.title ?? 'nothing playing',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: track == null ? c.textDim : c.text,
-                                ),
-                              ),
-                              if (track != null)
-                                Text(
-                                  '${track.artist} · '
-                                  '${formatDuration(position)}/'
-                                  '${formatDuration(total)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: c.textDim,
+                  return Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 6, 8),
+                        child: Row(
+                          children: [
+                            AlbumArt(size: 48, track: track, radius: 12),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    track?.title ?? 'Nothing playing',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: sleeveBody(
+                                      14,
+                                      weight: FontWeight.w600,
+                                      color: track == null ? s.dim : s.text,
+                                    ),
                                   ),
-                                ),
-                            ],
+                                  if (track != null)
+                                    Text(
+                                      track.artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: sleeveBody(12, color: s.dim),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            PlayPauseButton(
+                              fill: Colors.transparent,
+                              onFill: s.text,
+                            ),
+                            SkipButton.next(size: 44, color: s.text),
+                          ],
+                        ),
+                      ),
+                      if (track != null)
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 3,
+                          child: ProgressLine(
+                            fraction: fraction,
+                            height: 3,
+                            color: palette.accent,
+                            track: Colors.white.withValues(alpha: 0.22),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        const PlayPauseButton(width: 44, height: 44),
-                        const SkipButton.next(width: 44, height: 44),
-                      ],
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
-            );
-          },
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../../core/library/command_search.dart';
 import '../../core/library/library_model.dart';
 import '../../core/player/player_model.dart';
+import '../sleeve.dart';
 import '../theme.dart';
+import 'album_art.dart';
 
 // A kew-style prompt: type an artist, album or song and press Enter to play
 // it. `shuffle <query>` plays the match shuffled and `next <query>` queues it
@@ -61,17 +63,18 @@ void runCommand(BuildContext context, CommandVerb verb, CommandMatch match) {
   }
 }
 
-/// A field with no box: the prompt reads as a bare `❯ _` line. The theme's
-/// outlined borders would otherwise apply, since a collapsed decoration
-/// only clears the base border.
-InputDecoration _bare(String hint, TerminalColors c) => InputDecoration(
+/// A field with no box of its own: it sits inside the glass search pill.
+/// The theme's outlined, filled inputs would otherwise apply, since a
+/// collapsed decoration only clears the base border.
+InputDecoration _bare(String hint, SleeveColors s) => InputDecoration(
   isCollapsed: true,
+  filled: false,
   border: InputBorder.none,
   enabledBorder: InputBorder.none,
   focusedBorder: InputBorder.none,
   disabledBorder: InputBorder.none,
   hintText: hint,
-  hintStyle: TextStyle(color: c.textFaint),
+  hintStyle: sleeveBody(14, color: s.dim),
 );
 
 String _verbLabel(CommandVerb verb) => switch (verb) {
@@ -80,8 +83,8 @@ String _verbLabel(CommandVerb verb) => switch (verb) {
   CommandVerb.next => 'play next',
 };
 
-/// The prompt set into the desktop header line: `❯ _`, with matches in a
-/// dropdown underneath while it has text. [focusNode] belongs to the shell,
+/// The play-by-name field in the desktop search pill, with matches in a
+/// glass dropdown underneath while it has text. [focusNode] belongs to the shell,
 /// which focuses it on launch and on `/`, and [onFinished] hands focus back
 /// to the shell once a command has run or the prompt is dismissed.
 class CommandPrompt extends StatefulWidget {
@@ -197,7 +200,7 @@ class _CommandPromptState extends State<CommandPrompt> {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final (command, matches) = _search(
       context,
       _controller.text,
@@ -218,7 +221,7 @@ class _CommandPromptState extends State<CommandPrompt> {
           child: CompositedTransformFollower(
             link: _link,
             targetAnchor: Alignment.bottomLeft,
-            offset: const Offset(-8, 8),
+            offset: const Offset(-16, 18),
             // Taps on the results are not "outside" the prompt.
             child: TextFieldTapRegion(
               child: SizedBox(
@@ -245,13 +248,12 @@ class _CommandPromptState extends State<CommandPrompt> {
           skipTraversal: true,
           child: Row(
             children: [
-              Text(
-                '❯ ',
-                style: TextStyle(
-                  color: focused ? c.accent : c.textDim,
-                  fontWeight: FontWeight.w700,
-                ),
+              Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: focused ? s.mew : s.dim,
               ),
+              const SizedBox(width: 10),
               Expanded(
                 child: TextField(
                   controller: _controller,
@@ -259,14 +261,14 @@ class _CommandPromptState extends State<CommandPrompt> {
                   onTapOutside: (_) {
                     if (widget.focusNode.hasFocus) _finish();
                   },
-                  style: TextStyle(color: c.text),
-                  cursorColor: c.accent,
+                  style: sleeveBody(14, color: s.text),
+                  cursorColor: s.mew,
                   cursorWidth: 2,
                   decoration: _bare(
                     focused
-                        ? 'artist, album or song  ·  shuffle …  ·  next …'
-                        : 'press / to play by name',
-                    c,
+                        ? 'Artist, album or song  ·  shuffle …  ·  next …'
+                        : 'Search your library, or press / to play by name',
+                    s,
                   ),
                 ),
               ),
@@ -279,8 +281,8 @@ class _CommandPromptState extends State<CommandPrompt> {
 }
 
 /// The phone's prompt: a full-height sheet with the field on top, opened
-/// from the top line. There is no hardware keyboard to "just start typing",
-/// so it is a deliberate tap away instead of always focused.
+/// from the search button. There is no hardware keyboard to "just start
+/// typing", so it is a deliberate tap away instead of always focused.
 class CommandSheet extends StatefulWidget {
   /// Typed in already when the sheet opens, as a `mewsic://search` link asks.
   final String initialQuery;
@@ -292,6 +294,7 @@ class CommandSheet extends StatefulWidget {
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
+        backgroundColor: Colors.transparent,
         builder: (_) => CommandSheet(initialQuery: query),
       );
 
@@ -321,9 +324,10 @@ class _CommandSheetState extends State<CommandSheet> {
     navigator.pop();
   }
 
+
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final (command, matches) = _search(
       context,
       _controller.text,
@@ -331,7 +335,9 @@ class _CommandSheetState extends State<CommandSheet> {
     );
 
     return Material(
-      color: c.background,
+      color: s.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -342,45 +348,61 @@ class _CommandSheetState extends State<CommandSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+                padding: const EdgeInsets.fromLTRB(16, 16, 12, 12),
                 child: Row(
                   children: [
-                    Text(
-                      '❯ ',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: c.accent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
                     Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        autofocus: true,
-                        textInputAction: TextInputAction.go,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        style: TextStyle(fontSize: 16, color: c.text),
-                        cursorColor: c.accent,
-                        onSubmitted: (_) {
-                          if (matches.isNotEmpty) {
-                            _run(command.verb, matches.first);
-                          }
-                        },
-                        decoration: _bare('artist, album or song', c),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        decoration: BoxDecoration(
+                          color: s.hover,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: s.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.search_rounded, size: 20, color: s.mew),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: _controller,
+                                autofocus: true,
+                                textInputAction: TextInputAction.go,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                style: sleeveBody(16, color: s.text),
+                                cursorColor: s.mew,
+                                onSubmitted: (_) {
+                                  if (matches.isNotEmpty) {
+                                    _run(command.verb, matches.first);
+                                  }
+                                },
+                                decoration: _bare('Artist, album or song', s),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Tooltip(
                       message: 'Close',
-                      child: InkWell(
-                        onTap: () => Navigator.of(context).maybePop(),
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Center(
-                            child: Text(
-                              '▾',
-                              style: TextStyle(fontSize: 16, color: c.text2),
+                      child: Material(
+                        color: s.hover,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 26,
+                              color: s.text,
                             ),
                           ),
                         ),
@@ -389,25 +411,25 @@ class _CommandSheetState extends State<CommandSheet> {
                   ],
                 ),
               ),
-              Container(height: 1, color: c.border),
               Expanded(
                 child: command.query.isEmpty
                     ? Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                         child: Text(
-                          'type to play an artist, album or song.\n'
-                          'start with "shuffle" to shuffle it, or "next" '
-                          'to queue it after the current song.',
-                          style: TextStyle(fontSize: 12, color: c.textDim),
+                          'Type to play an artist, album or song. Start with '
+                          '"shuffle" to shuffle it, or "next" to queue it '
+                          'after the current song.',
+                          style: sleeveBody(14, color: s.dim),
                         ),
                       )
                     : SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: CommandResults(
                           command: command,
                           matches: matches,
                           selected: 0,
                           onPick: (m) => _run(command.verb, m),
-                          rowHeight: 44,
+                          rowHeight: 60,
                           boxed: false,
                         ),
                       ),
@@ -420,8 +442,8 @@ class _CommandSheetState extends State<CommandSheet> {
   }
 }
 
-/// The match list shared by the desktop dropdown and the phone sheet:
-/// `album  NA — NAYEON · 7 tracks          22:27`.
+/// The match list shared by the desktop dropdown and the phone sheet: each
+/// match with its cover, name, what it is, and its length.
 class CommandResults extends StatelessWidget {
   final ParsedCommand command;
   final List<CommandMatch> matches;
@@ -429,10 +451,10 @@ class CommandResults extends StatelessWidget {
   final ValueChanged<CommandMatch> onPick;
   final double rowHeight;
 
-  /// Draws the raised, accent-bordered box of the desktop dropdown.
+  /// Draws the frosted panel of the desktop dropdown.
   final bool boxed;
 
-  /// Adds the `↑↓ select  enter play  esc close` line.
+  /// Adds the `↑↓ select  ↵ play  esc close` line.
   final bool showKeys;
 
   const CommandResults({
@@ -441,21 +463,39 @@ class CommandResults extends StatelessWidget {
     required this.matches,
     required this.selected,
     required this.onPick,
-    this.rowHeight = 30,
+    this.rowHeight = 56,
     this.boxed = true,
     this.showKeys = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
+    Widget key(String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: s.hover,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: s.line),
+      ),
+      child: Text(label, style: sleeveBody(11, color: s.text)),
+    );
+    Widget hint(String k, String action) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        key(k),
+        const SizedBox(width: 6),
+        Text(action, style: sleeveBody(12, color: s.dim)),
+      ],
+    );
+
     final rows = <Widget>[
       if (matches.isEmpty)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Text(
-            'no match for "${command.query}"',
-            style: TextStyle(color: c.textDim),
+            'No match for "${command.query}"',
+            style: sleeveBody(14, color: s.dim),
           ),
         ),
       for (var i = 0; i < matches.length; i++)
@@ -463,36 +503,24 @@ class CommandResults extends StatelessWidget {
           match: matches[i],
           selected: i == selected,
           height: rowHeight,
+          verb: _verbLabel(command.verb),
           onTap: () => onPick(matches[i]),
         ),
       if (showKeys)
         Container(
-          margin: const EdgeInsets.only(top: 4),
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          margin: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
           decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: c.border)),
+            border: Border(top: BorderSide(color: s.line)),
           ),
-          child: Text.rich(
-            TextSpan(
-              style: TextStyle(fontSize: 12, color: c.textDim),
-              children: [
-                TextSpan(
-                  text: '↑↓',
-                  style: TextStyle(color: c.key),
-                ),
-                const TextSpan(text: ' select   '),
-                TextSpan(
-                  text: 'enter',
-                  style: TextStyle(color: c.key),
-                ),
-                TextSpan(text: ' ${_verbLabel(command.verb)}   '),
-                TextSpan(
-                  text: 'esc',
-                  style: TextStyle(color: c.key),
-                ),
-                const TextSpan(text: ' close'),
-              ],
-            ),
+          child: Wrap(
+            spacing: 18,
+            runSpacing: 6,
+            children: [
+              hint('↑↓', 'select'),
+              hint('↵', _verbLabel(command.verb)),
+              hint('esc', 'close'),
+            ],
           ),
         ),
     ];
@@ -502,14 +530,12 @@ class CommandResults extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: rows,
     );
-    if (!boxed) return list;
-    return Material(
-      color: c.surfaceRaised,
-      shape: RoundedRectangleBorder(side: BorderSide(color: c.accent)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: list,
-      ),
+    if (!boxed) return Material(type: MaterialType.transparency, child: list);
+    return Glass(
+      borderRadius: BorderRadius.circular(24),
+      tint: s.surface.withValues(alpha: 0.86),
+      padding: const EdgeInsets.all(8),
+      child: Material(type: MaterialType.transparency, child: list),
     );
   }
 }
@@ -518,12 +544,14 @@ class _ResultRow extends StatelessWidget {
   final CommandMatch match;
   final bool selected;
   final double height;
+  final String verb;
   final VoidCallback onTap;
 
   const _ResultRow({
     required this.match,
     required this.selected,
     required this.height,
+    required this.verb,
     required this.onTap,
   });
 
@@ -533,94 +561,78 @@ class _ResultRow extends StatelessWidget {
     switch (match.kind) {
       case MatchKind.artist:
         final albums = {for (final t in match.tracks) t.albumKey}.length;
-        return '${albums == 1 ? '1 album' : '$albums albums'} · ${songs(count)}';
+        return 'Artist · ${albums == 1 ? '1 album' : '$albums albums'} · '
+            '${songs(count)}';
       case MatchKind.album:
-        return '— ${match.album!.artist} · ${songs(count)}';
+        return 'Album · ${match.album!.artist} · ${songs(count)}';
       case MatchKind.song:
         final t = match.tracks[match.startIndex];
-        return '— ${t.artist} · ${t.album}';
+        return 'Song · ${t.artist} · ${t.album}';
     }
   }
 
-  TextStyle _labelStyle(TerminalColors c) => TextStyle(
-    color: selected ? c.accent : c.text,
-    fontWeight: FontWeight.w700,
-  );
-
-  /// `NA  — NAYEON · 7 songs` on one line.
-  Widget _inline(TerminalColors c) => Text.rich(
-    TextSpan(
-      children: [
-        TextSpan(text: match.label, style: _labelStyle(c)),
-        TextSpan(
-          text: '  ${_detail()}',
-          style: TextStyle(color: c.textDim),
-        ),
-      ],
-    ),
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-  );
-
-  /// The name over `NAYEON · 7 songs`.
-  Widget _stacked(TerminalColors c) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        match.label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: _labelStyle(c),
-      ),
-      Text(
-        _detail().replaceFirst('— ', ''),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 12, color: c.textDim),
-      ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final time = match.kind == MatchKind.song
         ? match.tracks[match.startIndex].duration
         : match.totalDuration;
-
-    // A phone row is too narrow for name and detail on one line, so the
-    // detail moves underneath, as it does in the phone's track list.
-    final twoLine = height >= 44;
+    final cover = match.tracks.isEmpty
+        ? null
+        : match.tracks[match.kind == MatchKind.song ? match.startIndex : 0];
 
     return Material(
-      color: selected ? c.selection : Colors.transparent,
+      color: selected ? s.text.withValues(alpha: 0.1) : Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           constraints: BoxConstraints(minHeight: height),
-          padding: EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: twoLine ? 5 : 0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             children: [
-              SizedBox(
-                width: 16,
-                child: Text(
-                  selected ? '▸' : '',
-                  style: TextStyle(color: c.accent),
-                ),
+              AlbumArt(
+                size: 40,
+                track: cover,
+                radius: 10,
+                circle: match.kind == MatchKind.artist,
               ),
-              SizedBox(
-                width: 60,
-                child: Text(
-                  match.kind.name,
-                  style: TextStyle(fontSize: 12, color: c.textDim),
-                ),
-              ),
-              Expanded(child: twoLine ? _stacked(c) : _inline(c)),
               const SizedBox(width: 12),
-              Text(formatDuration(time), style: TextStyle(color: c.textDim)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      match.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: sleeveBody(
+                        14,
+                        weight: FontWeight.w600,
+                        color: s.text,
+                      ),
+                    ),
+                    Text(
+                      _detail(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: sleeveBody(12, color: s.dim),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (selected)
+                Text(
+                  '↵ $verb',
+                  style: sleeveBody(12, weight: FontWeight.w600, color: s.mew),
+                )
+              else
+                Text(
+                  formatDuration(time),
+                  style: sleeveBody(12, color: s.dim),
+                ),
             ],
           ),
         ),

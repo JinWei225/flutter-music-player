@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/player/player_model.dart';
+import '../../sleeve.dart';
 import '../../theme.dart';
 
-/// Draggable position line shared by every player surface, drawn as
-/// `━━━━━───` by the theme's slider track. Dragging is tracked locally so the
-/// line does not snap back to the stream's value mid-gesture.
+/// Draggable position line shared by every player surface. Dragging is
+/// tracked locally so the line does not snap back to the stream's value
+/// mid-gesture.
 class SeekBar extends StatefulWidget {
   /// Puts the times either side of the line (the player bar) instead of
   /// underneath it (the phone sheet).
@@ -15,7 +16,20 @@ class SeekBar extends StatefulWidget {
   /// Shows the time left, `-2:16`, in place of the total.
   final bool remaining;
 
-  const SeekBar({super.key, this.inline = false, this.remaining = false});
+  /// Played part and thumb; the theme's text colour unless given, as with
+  /// the album accent on Now Playing.
+  final Color? color;
+
+  /// Colour of the times either side.
+  final Color? timeColor;
+
+  const SeekBar({
+    super.key,
+    this.inline = false,
+    this.remaining = false,
+    this.color,
+    this.timeColor,
+  });
 
   @override
   State<SeekBar> createState() => _SeekBarState();
@@ -26,13 +40,20 @@ class _SeekBarState extends State<SeekBar> {
 
   @override
   Widget build(BuildContext context) {
-    final c = TerminalColors.of(context);
+    final s = SleeveColors.of(context);
     final player = context.watch<PlayerModel>();
-    final timeStyle = TextStyle(
-      fontSize: widget.inline ? 13 : 12,
-      fontFeatures: const [FontFeature.tabularFigures()],
-      color: c.textDim,
-    );
+    final timeStyle = sleeveBody(
+      12,
+      color: widget.timeColor ?? s.dim,
+    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final line = widget.color;
+    final sliderTheme = line == null
+        ? SliderTheme.of(context)
+        : SliderTheme.of(context).copyWith(
+            activeTrackColor: line,
+            thumbColor: Colors.white,
+            inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
+          );
 
     return StreamBuilder<Duration>(
       stream: player.positionStream,
@@ -49,21 +70,23 @@ class _SeekBarState extends State<SeekBar> {
                 positionSnap.data?.inMilliseconds.toDouble() ?? 0;
             final value = _dragValue ?? positionMs.clamp(0, totalMs);
 
-            // The slider has no thumb or overlay, so give it a band of
-            // height to grab instead of just the 3px line.
+            // A band of height to grab instead of just the 4px line.
             final slider = SizedBox(
               height: widget.inline ? 18 : 28,
-              child: Slider(
-                min: 0,
-                max: totalMs > 0 ? totalMs : 1,
-                value: totalMs > 0 ? value.clamp(0, totalMs) : 0,
-                onChanged: totalMs > 0
-                    ? (v) => setState(() => _dragValue = v)
-                    : null,
-                onChangeEnd: (v) {
-                  player.seek(Duration(milliseconds: v.round()));
-                  setState(() => _dragValue = null);
-                },
+              child: SliderTheme(
+                data: sliderTheme,
+                child: Slider(
+                  min: 0,
+                  max: totalMs > 0 ? totalMs : 1,
+                  value: totalMs > 0 ? value.clamp(0, totalMs) : 0,
+                  onChanged: totalMs > 0
+                      ? (v) => setState(() => _dragValue = v)
+                      : null,
+                  onChangeEnd: (v) {
+                    player.seek(Duration(milliseconds: v.round()));
+                    setState(() => _dragValue = null);
+                  },
+                ),
               ),
             );
 

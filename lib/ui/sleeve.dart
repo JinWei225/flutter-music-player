@@ -86,11 +86,17 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
   final Color hover;
 
   /// Laid over the blurred cover behind the library so text keeps its
-  /// contrast whatever the art is.
+  /// contrast whatever the art is: strong enough that a white cover behind
+  /// dark mode, or a black one behind light mode, still leaves the text
+  /// readable.
   final Color veil;
 
   /// How strongly the blurred cover shows through [veil].
   final double ambientOpacity;
+
+  /// How bright the blurred cover may get, as a fraction of full: dark mode
+  /// dims a pale cover so it cannot wash out light text.
+  final double ambientCeiling;
 
   /// Glass panels: a light-to-clear wash from [glassTop] to [glassBottom]
   /// over the blurred backdrop, a [glassRim] outline and a [glassHighlight]
@@ -99,6 +105,9 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
   final Color glassBottom;
   final Color glassRim;
   final Color glassHighlight;
+
+  /// Rotating tints for album tiles that have no cover.
+  final List<Color> placeholderTints;
 
   const SleeveColors({
     required this.ink,
@@ -115,10 +124,12 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
     required this.hover,
     required this.veil,
     required this.ambientOpacity,
+    required this.ambientCeiling,
     required this.glassTop,
     required this.glassBottom,
     required this.glassRim,
     required this.glassHighlight,
+    required this.placeholderTints,
   });
 
   static const dark = SleeveColors(
@@ -128,18 +139,26 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
     line: Color(0xFF34323D),
     text: Color(0xFFF3F1F6),
     soft: Color(0xFFD6D3DC),
-    dim: Color(0xFFA7A3B3),
-    faint: Color(0xFF8A8693),
+    dim: Color(0xFFB2AEBD),
+    faint: Color(0xFFA7A3B3),
     mew: Color(0xFFFF8A5B),
     onMew: Color(0xFF1A0F0A),
     mewSoft: Color(0x29FF8A5B),
     hover: Color(0x12FFFFFF),
-    veil: Color(0x940F0E13),
-    ambientOpacity: 0.8,
-    glassTop: Color(0x21FFFFFF),
-    glassBottom: Color(0x0AFFFFFF),
+    veil: Color(0xB80F0E13),
+    ambientOpacity: 0.6,
+    ambientCeiling: 0.5,
+    glassTop: Color(0x17FFFFFF),
+    glassBottom: Color(0x08FFFFFF),
     glassRim: Color(0x29FFFFFF),
     glassHighlight: Color(0x47FFFFFF),
+    placeholderTints: [
+      Color(0xFFEBCB9F),
+      Color(0xFFF2994A),
+      Color(0xFFC8E04A),
+      Color(0xFF8FD3DB),
+      Color(0xFFE3B23C),
+    ],
   );
 
   static const light = SleeveColors(
@@ -149,19 +168,27 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
     line: Color(0xFFDEDBE5),
     text: Color(0xFF17151C),
     soft: Color(0xFF2E2B36),
-    dim: Color(0xFF5F5A6B),
-    faint: Color(0xFF6E6979),
+    dim: Color(0xFF55505F),
+    faint: Color(0xFF5F5A6B),
     // Darker than the dark theme's orange so white text on it still reads.
     mew: Color(0xFFC4481A),
     onMew: Color(0xFFFFFFFF),
     mewSoft: Color(0x1FC4481A),
     hover: Color(0x0D17151C),
-    veil: Color(0x9EF7F6F9),
-    ambientOpacity: 0.6,
+    veil: Color(0xBDF7F6F9),
+    ambientOpacity: 0.5,
+    ambientCeiling: 1,
     glassTop: Color(0xCCFFFFFF),
     glassBottom: Color(0x7AFFFFFF),
     glassRim: Color(0xE6FFFFFF),
     glassHighlight: Color(0xFFFFFFFF),
+    placeholderTints: [
+      Color(0xFF1F6E7A),
+      Color(0xFFB4562A),
+      Color(0xFF5E7A1F),
+      Color(0xFF7A4A8C),
+      Color(0xFF9A6A12),
+    ],
   );
 
   static SleeveColors of(BuildContext context) =>
@@ -183,10 +210,12 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
     Color? hover,
     Color? veil,
     double? ambientOpacity,
+    double? ambientCeiling,
     Color? glassTop,
     Color? glassBottom,
     Color? glassRim,
     Color? glassHighlight,
+    List<Color>? placeholderTints,
   }) => SleeveColors(
     ink: ink ?? this.ink,
     surface: surface ?? this.surface,
@@ -202,10 +231,12 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
     hover: hover ?? this.hover,
     veil: veil ?? this.veil,
     ambientOpacity: ambientOpacity ?? this.ambientOpacity,
+    ambientCeiling: ambientCeiling ?? this.ambientCeiling,
     glassTop: glassTop ?? this.glassTop,
     glassBottom: glassBottom ?? this.glassBottom,
     glassRim: glassRim ?? this.glassRim,
     glassHighlight: glassHighlight ?? this.glassHighlight,
+    placeholderTints: placeholderTints ?? this.placeholderTints,
   );
 
   @override
@@ -228,10 +259,16 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
       veil: l(veil, other.veil),
       ambientOpacity:
           ambientOpacity + (other.ambientOpacity - ambientOpacity) * t,
+      ambientCeiling:
+          ambientCeiling + (other.ambientCeiling - ambientCeiling) * t,
       glassTop: l(glassTop, other.glassTop),
       glassBottom: l(glassBottom, other.glassBottom),
       glassRim: l(glassRim, other.glassRim),
       glassHighlight: l(glassHighlight, other.glassHighlight),
+      placeholderTints: [
+        for (var i = 0; i < placeholderTints.length; i++)
+          l(placeholderTints[i], other.placeholderTints[i]),
+      ],
     );
   }
 }
