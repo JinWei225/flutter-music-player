@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/library/library_model.dart';
@@ -25,6 +26,9 @@ class AllSongsPage extends StatefulWidget {
 class _AllSongsPageState extends State<AllSongsPage> {
   final _filter = TextEditingController();
 
+  /// Scrolls the phone list when a letter on the A–Z rail is picked.
+  final _scroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -34,6 +38,7 @@ class _AllSongsPageState extends State<AllSongsPage> {
   @override
   void dispose() {
     _filter.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -79,11 +84,16 @@ class _AllSongsPageState extends State<AllSongsPage> {
             error: library.error,
           )
         : ListView.builder(
+            controller: phone ? _scroll : null,
+            // A fixed height on a phone lets the A–Z rail work out where a
+            // letter starts without laying out every row above it.
+            itemExtent: phone ? _kPhoneRowExtent : null,
             padding: EdgeInsets.only(
-              top: 4,
+              top: _kListTop,
               bottom: phone ? kPhoneDockClearance : 8,
               left: phone ? 8 : 0,
-              right: phone ? 8 : 0,
+              // Room for the rail beside the rows.
+              right: phone ? 28 : 0,
             ),
             itemCount: tracks.length,
             itemBuilder: (context, i) {
@@ -126,7 +136,29 @@ class _AllSongsPageState extends State<AllSongsPage> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
               child: _PlayAllButtons(tracks: tracks, fillWidth: true),
             ),
-          Expanded(child: list),
+          Expanded(
+            child: Stack(
+              children: [
+                list,
+                if (!library.isLoading && tracks.length > 1)
+                  Positioned(
+                    right: 2,
+                    top: 0,
+                    // Ends above the floating mini player and tabs.
+                    bottom: kPhoneDockClearance + 4,
+                    child: AlphabetRail(
+                      keys: [for (final t in tracks) _sortKey(t, library)],
+                      onJump: (index) => _scroll.jumpTo(
+                        (index * _kPhoneRowExtent).clamp(
+                          0.0,
+                          _scroll.position.maxScrollExtent,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       );
     }
@@ -191,6 +223,141 @@ class _AllSongsPageState extends State<AllSongsPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Height of a row in the phone's song list, fixed for the A–Z rail.
+const double _kPhoneRowExtent = 60;
+
+/// Space above the first row.
+const double _kListTop = 4;
+
+/// What the list is sorted by for [t], which the A–Z rail indexes.
+String _sortKey(Track t, LibraryModel library) => switch (library.sortField) {
+  SortField.title => t.title,
+  SortField.artist => t.artist,
+  SortField.album => t.album,
+};
+
+/// The letter a sort key files under: its first letter, upper-cased, or
+/// `#` for anything that starts with a digit or a symbol.
+String railLetter(String key) {
+  final trimmed = key.trimLeft();
+  if (trimmed.isEmpty) return '#';
+  final first = trimmed.characters.first.toUpperCase();
+  return RegExp(r'^\p{L}$', unicode: true).hasMatch(first) ? first : '#';
+}
+
+/// A strip of letters down the side of a long list: touching or dragging
+/// along it jumps to the first entry under that letter, with the letter
+/// shown large while the finger is down. Only letters the list has are
+/// shown, in the list's own order.
+class AlphabetRail extends StatefulWidget {
+  /// The sort key of each entry, in list order.
+  final List<String> keys;
+
+  /// Called with the index of the first entry under the chosen letter.
+  final ValueChanged<int> onJump;
+
+  const AlphabetRail({super.key, required this.keys, required this.onJump});
+
+  @override
+  State<AlphabetRail> createState() => _AlphabetRailState();
+}
+
+class _AlphabetRailState extends State<AlphabetRail> {
+  String? _active;
+
+  /// Each letter with the index of its first entry, in list order.
+  List<(String, int)> get _letters {
+    final seen = <String>{};
+    return [
+      for (var i = 0; i < widget.keys.length; i++)
+        if (seen.add(railLetter(widget.keys[i])))
+          (railLetter(widget.keys[i]), i),
+    ];
+  }
+
+  void _pick(double dy, double height, List<(String, int)> letters) {
+    final i = (dy / height * letters.length).floor().clamp(
+      0,
+      letters.length - 1,
+    );
+    final (letter, index) = letters[i];
+    if (letter == _active) return;
+    setState(() => _active = letter);
+    HapticFeedback.selectionClick();
+    widget.onJump(index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    final letters = _letters;
+    if (letters.length < 2) return const SizedBox.shrink();
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final height = box.maxHeight;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: (d) =>
+                  _pick(d.localPosition.dy, height, letters),
+              onVerticalDragUpdate: (d) =>
+                  _pick(d.localPosition.dy, height, letters),
+              onVerticalDragEnd: (_) => setState(() => _active = null),
+              onTapDown: (d) => _pick(d.localPosition.dy, height, letters),
+              onTapUp: (_) => setState(() => _active = null),
+              child: Semantics(
+                label: 'Jump to letter',
+                child: SizedBox(
+                  width: 22,
+                  height: height,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (final (letter, _) in letters)
+                        Text(
+                          letter,
+                          style: sleeveBody(
+                            10,
+                            weight: FontWeight.w700,
+                            color: letter == _active ? s.text : s.mew,
+                            height: 1,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_active != null)
+              Positioned(
+                right: 36,
+                top: height / 2 - 32,
+                child: IgnorePointer(
+                  child: Glass(
+                    borderRadius: BorderRadius.circular(20),
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: Center(
+                        child: Text(
+                          _active!,
+                          style: sleeveDisplay(32, color: s.text),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

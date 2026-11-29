@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:custom_music_player/platform/settings_store.dart';
+import 'package:custom_music_player/ui/pages/all_songs_page.dart';
 import 'package:custom_music_player/ui/album_palette.dart';
 import 'package:custom_music_player/ui/sleeve.dart';
 import 'package:custom_music_player/ui/theme.dart';
@@ -186,6 +187,15 @@ void main() {
         expect(style!.fontVariations, isNull);
       }
     }
+  });
+
+  test('the A–Z rail files names under their first letter', () {
+    expect(railLetter('ABCD'), 'A');
+    expect(railLetter('bratty'), 'B');
+    expect(railLetter('  Ébène'), 'É');
+    expect(railLetter('1, 3, 2'), '#');
+    expect(railLetter('24HRS'), '#');
+    expect(railLetter(''), '#');
   });
 
   testWidgets('Glass blurs what is behind it', (tester) async {

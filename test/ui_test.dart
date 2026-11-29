@@ -1005,6 +1005,31 @@ void main() {
       expect(inSheet(find.text('Up next')), findsOneWidget);
     });
 
+    testWidgets('the A–Z rail jumps down the song list', (tester) async {
+      await pumpApp(tester, size: phone);
+
+      final rail = find.byType(AlphabetRail);
+      expect(rail, findsOneWidget);
+      double offset() => tester
+          .state<ScrollableState>(
+            // The list's, not the filter field's (a text field scrolls too).
+            find.descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+      expect(offset(), 0);
+
+      // The last letter shown is the furthest down the list.
+      final letters = find.descendant(of: rail, matching: find.byType(Text));
+      await tester.tap(letters.last);
+      await tester.pumpAndSettle();
+      expect(offset(), greaterThan(0));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('navigating to Albums works from the bottom bar', (
       tester,
     ) async {
