@@ -304,7 +304,7 @@ class _Header extends StatelessWidget {
                     edit?.call();
                   case TrackAction.reveal:
                     reveal?.call();
-                  case TrackAction.playNext || null:
+                  case TrackAction.playNext || TrackAction.addToQueue || null:
                     break;
                 }
               },

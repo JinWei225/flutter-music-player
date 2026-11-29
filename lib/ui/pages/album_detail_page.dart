@@ -44,6 +44,7 @@ class AlbumDetailPage extends StatelessWidget {
         isCurrent: current == t,
         onPlay: () => player.playTracks(album.tracks, startIndex: i),
         onPlayNext: playNextAction(context, t),
+        onAddToQueue: addToQueueAction(context, t),
         onGoToArtist: goToArtistAction(context, t),
         onEdit: editTrackAction(context, t),
         onReveal: revealAction(context, t),

@@ -181,6 +181,37 @@ class PlayerModel extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// Adds [track] to the end of the queue, after everything already there.
+  ///
+  /// A track already in the queue is moved to the end rather than doubled;
+  /// the one playing stays where it is. With nothing playing it simply
+  /// starts playing.
+  Future<void> addToQueue(Track track) async {
+    if (_order.isEmpty) {
+      await playTracks([track]);
+      return;
+    }
+    final current = _currentQueueIndex;
+    if (current != null && _queue[current] == track) return;
+
+    var queueIndex = _queue.indexOf(track);
+    if (queueIndex < 0) {
+      _queue.add(track);
+      queueIndex = _queue.length - 1;
+    } else {
+      final at = _order.indexOf(queueIndex);
+      _order.removeAt(at);
+      if (at < _position) {
+        _position--;
+      } else if (at <= _position + _pendingPlayNext) {
+        // It was queued to play next; now it is queued last instead.
+        _pendingPlayNext--;
+      }
+    }
+    _order.add(queueIndex);
+    _safeNotify();
+  }
+
   Future<void> togglePlayPause() => _audio.playing ? pause() : resume();
 
   /// Explicit start, as opposed to [togglePlayPause]. The media-session

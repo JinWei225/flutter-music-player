@@ -271,6 +271,7 @@ class _SongPreview extends StatelessWidget {
               // The whole library plays, in its current order, from here.
               onPlay: () => player.playTracks(tracks, startIndex: i),
               onPlayNext: playNextAction(context, shown[i]),
+              onAddToQueue: addToQueueAction(context, shown[i]),
               onGoToArtist: goToArtistAction(context, shown[i]),
               onEdit: editTrackAction(context, shown[i]),
               onReveal: revealAction(context, shown[i]),

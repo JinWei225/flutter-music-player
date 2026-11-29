@@ -68,6 +68,7 @@ class ArtistDetailPage extends StatelessWidget {
               art: tracks[i],
               onPlay: () => player.playTracks(tracks, startIndex: i),
               onPlayNext: playNextAction(context, tracks[i]),
+              onAddToQueue: addToQueueAction(context, tracks[i]),
               onEdit: editTrackAction(context, tracks[i]),
               onReveal: revealAction(context, tracks[i]),
             ),

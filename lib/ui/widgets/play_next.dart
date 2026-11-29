@@ -20,3 +20,19 @@ VoidCallback playNextAction(BuildContext context, Track track) {
       );
   };
 }
+
+/// A library row's "Add to queue" callback: puts [track] at the end of the
+/// queue and says so.
+VoidCallback addToQueueAction(BuildContext context, Track track) {
+  return () {
+    context.read<PlayerModel>().addToQueue(track);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Added to queue: ${track.title}'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  };
+}

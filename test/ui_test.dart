@@ -679,6 +679,21 @@ void main() {
     });
   });
 
+  testWidgets('Add to queue from a row puts the song last', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('ABCD').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('CAKE').first, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to queue'));
+    await tester.pumpAndSettle();
+
+    expect(player.currentTrack?.title, 'ABCD');
+    expect(player.queueInPlayOrder.last.title, 'CAKE');
+    expect(find.text('Added to queue: CAKE'), findsOneWidget);
+  });
+
   group('Edit Info', () {
     testWidgets('right-clicking a row opens the editor pre-filled', (
       tester,

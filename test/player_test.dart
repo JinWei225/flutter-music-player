@@ -169,6 +169,58 @@ void main() {
     });
   });
 
+  group('add to queue', () {
+    List<String> titles(PlayerModel p) =>
+        [for (final t in p.queueInPlayOrder) t.title];
+
+    test('puts a new track after everything else', () async {
+      final p = await makePlayer();
+      await p.playTracks(tracks.sublist(0, 3), startIndex: 0);
+      await p.addToQueue(_track(9));
+      expect(titles(p), ['Song 1', 'Song 2', 'Song 3', 'Song 9']);
+      expect(p.currentTrack, tracks[0], reason: 'nothing should jump');
+    });
+
+    test('moves a queued track to the end instead of doubling it', () async {
+      final p = await makePlayer();
+      await p.playTracks(tracks, startIndex: 0);
+      await p.addToQueue(tracks[1]);
+      expect(titles(p), ['Song 1', 'Song 3', 'Song 4', 'Song 5', 'Song 2']);
+    });
+
+    test('a track queued to play next moves to the end', () async {
+      final p = await makePlayer();
+      await p.playTracks(tracks, startIndex: 0);
+      await p.playNext(tracks[3]);
+      await p.addToQueue(tracks[3]);
+      expect(p.pendingPlayNextCount, 0);
+      expect(titles(p), ['Song 1', 'Song 2', 'Song 3', 'Song 5', 'Song 4']);
+    });
+
+    test('an earlier track moving to the end keeps the current one', () async {
+      final p = await makePlayer();
+      await p.playTracks(tracks, startIndex: 2);
+      await p.addToQueue(tracks[0]);
+      expect(p.currentTrack, tracks[2]);
+      await p.next();
+      expect(p.currentTrack, tracks[3]);
+    });
+
+    test('the playing track is left alone', () async {
+      final p = await makePlayer();
+      await p.playTracks(tracks, startIndex: 0);
+      await p.addToQueue(tracks[0]);
+      expect(titles(p).first, 'Song 1');
+      expect(p.queueInPlayOrder.length, 5);
+    });
+
+    test('with nothing playing it just plays the track', () async {
+      final p = await makePlayer();
+      await p.addToQueue(tracks[2]);
+      expect(p.currentTrack, tracks[2]);
+    });
+  });
+
   group('play next', () {
     List<String> titles(PlayerModel p) =>
         [for (final t in p.queueInPlayOrder) t.title];

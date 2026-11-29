@@ -100,6 +100,7 @@ class _AllSongsPageState extends State<AllSongsPage> {
                 // currently sorted.
                 onPlay: () => player.playTracks(tracks, startIndex: i),
                 onPlayNext: playNextAction(context, t),
+                onAddToQueue: addToQueueAction(context, t),
                 onGoToArtist: goToArtistAction(context, t),
                 onEdit: editTrackAction(context, t),
                 onReveal: revealAction(context, t),
