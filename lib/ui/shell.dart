@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -68,8 +69,10 @@ class _AppShellState extends State<AppShell> {
   final TextEditingController _promptText = TextEditingController();
 
   /// The prompt takes focus once, on the first wide build, so a freshly
-  /// opened app can be typed into straight away.
-  bool _promptFocusedOnLaunch = false;
+  /// opened app can be typed into straight away. Only where there is a
+  /// keyboard to type with: on a tablet it would pop the on-screen keyboard
+  /// up over half the library the moment the app opens.
+  bool _promptFocusedOnLaunch = Platform.isAndroid || Platform.isIOS;
 
   /// A link that names something in the library, waiting for the first
   /// scan to finish so it can be looked up.
@@ -927,19 +930,24 @@ class _SearchButton extends StatelessWidget {
               Expanded(
                 child: Text('Search', style: sleeveBody(14, color: s.dim)),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: s.hover,
-                  borderRadius: BorderRadius.circular(6),
+              // The shortcut means nothing on a touch screen.
+              if (!(Platform.isAndroid || Platform.isIOS))
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: s.hover,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    defaultTargetPlatform == TargetPlatform.macOS
+                        ? '⌘K'
+                        : 'Ctrl K',
+                    style: sleeveBody(12, color: s.dim),
+                  ),
                 ),
-                child: Text(
-                  defaultTargetPlatform == TargetPlatform.macOS
-                      ? '⌘K'
-                      : 'Ctrl K',
-                  style: sleeveBody(12, color: s.dim),
-                ),
-              ),
             ],
           ),
         ),

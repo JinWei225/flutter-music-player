@@ -103,7 +103,10 @@ class QueueRow extends StatelessWidget {
 
     // Already-played entries recede so the upcoming queue reads first.
     final fade = isPast ? 0.55 : 1.0;
-    final titleColor = isCurrent ? s.mew : s.text.withValues(alpha: fade);
+    // The playing entry is marked by its bars and ground; its title stays
+    // white, since the album's light accent on a ground tinted with that
+    // same accent reads poorly.
+    final titleColor = s.text.withValues(alpha: fade);
     final mutedColor = s.dim.withValues(alpha: fade);
 
     return GestureDetector(
