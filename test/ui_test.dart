@@ -237,6 +237,31 @@ void main() {
     );
   });
 
+  testWidgets('the filter narrows Songs, and Play all plays what is left', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AllSongsPage),
+        matching: find.byType(TextField),
+      ),
+      'yeji air',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ABCD'), findsNothing);
+    expect(find.text('Air'), findsWidgets);
+
+    await tester.tap(find.text('Play all'));
+    await tester.pumpAndSettle();
+    expect(player.queueInPlayOrder.map((t) => t.artist).toSet(), {'YEJI'});
+
+    await tester.tap(find.byTooltip('Clear filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('ABCD'), findsWidgets);
+  });
+
   testWidgets('clicking a song plays that exact file', (tester) async {
     await pumpApp(tester);
 
@@ -287,6 +312,28 @@ void main() {
     expect(player.shuffle, isFalse);
     expect(player.currentTrack?.title, 'Air');
     expect(player.queueInPlayOrder.map((t) => t.trackNumber), [1, 2, 3, 4]);
+  });
+
+  testWidgets('album Play next queues the album behind the current song', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('ABCD').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Albums').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AIR - EP').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play next'));
+    await tester.pumpAndSettle();
+
+    final next = player.currentQueuePosition + 1;
+    expect(player.currentTrack?.title, 'ABCD');
+    expect(
+      player.queueInPlayOrder.sublist(next, next + 4).map((t) => t.album),
+      everyElement('AIR - EP'),
+    );
   });
 
   testWidgets('album Shuffle plays the album with shuffle on', (tester) async {
@@ -614,10 +661,15 @@ void main() {
       final last = player.queueInPlayOrder.last.title;
       await tester.tap(find.text(last).first, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      expect(find.text('Play next'), findsOneWidget);
+      // The menu's entry, not the album's own Play next button.
+      final menuPlayNext = find.widgetWithText(
+        PopupMenuItem<TrackAction>,
+        'Play next',
+      );
+      expect(menuPlayNext, findsOneWidget);
       expect(find.text('Edit info…'), findsOneWidget);
 
-      await tester.tap(find.text('Play next'));
+      await tester.tap(menuPlayNext);
       await tester.pumpAndSettle();
 
       expect(player.queueInPlayOrder[1].title, last);

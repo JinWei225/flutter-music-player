@@ -15,14 +15,50 @@ import '../widgets/track_row.dart';
 /// Room left under a phone list for the floating mini player and tabs.
 const double kPhoneDockClearance = 170;
 
-class AllSongsPage extends StatelessWidget {
+class AllSongsPage extends StatefulWidget {
   const AllSongsPage({super.key});
+
+  @override
+  State<AllSongsPage> createState() => _AllSongsPageState();
+}
+
+class _AllSongsPageState extends State<AllSongsPage> {
+  final _filter = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _filter.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
+
+  /// [all] narrowed to songs whose title, artist or album contains every
+  /// word typed into the filter, ignoring case.
+  List<Track> _filtered(List<Track> all) {
+    final words = _filter.text.toLowerCase().split(' ')
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return all;
+    return [
+      for (final t in all)
+        if (words.every(
+          (w) => '${t.title} ${t.artist} ${t.album}'.toLowerCase().contains(w),
+        ))
+          t,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryModel>();
     final player = context.watch<PlayerModel>();
-    final tracks = library.sortedTracks;
+    // Play all, Shuffle and a tapped row all play what is shown.
+    final tracks = _filtered(library.sortedTracks);
+    final filtering = _filter.text.trim().isNotEmpty;
     final current = player.currentTrack;
     final phone = isPhoneLayout(context);
     final summary =
@@ -30,8 +66,18 @@ class AllSongsPage extends StatelessWidget {
 
     final list = library.isLoading
         ? const LoadingNote()
+        : tracks.isEmpty && filtering
+        ? Center(
+            child: Text(
+              'No songs match "${_filter.text.trim()}"',
+              style: sleeveBody(14, color: SleeveColors.of(context).dim),
+            ),
+          )
         : tracks.isEmpty
-        ? LibraryEmptyState(source: library.source.description, error: library.error)
+        ? LibraryEmptyState(
+            source: library.source.description,
+            error: library.error,
+          )
         : ListView.builder(
             padding: EdgeInsets.only(
               top: 4,
@@ -70,6 +116,10 @@ class AllSongsPage extends StatelessWidget {
             subtitle: summary,
             trailing: const _SortControl(phone: true),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: _FilterField(controller: _filter),
+          ),
           if (tracks.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
@@ -83,6 +133,8 @@ class AllSongsPage extends StatelessWidget {
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        SizedBox(width: 190, child: _FilterField(controller: _filter)),
+        const SizedBox(width: 10),
         // Flexible so the buttons give way (ellipsising their labels) when
         // Now Playing squeezes the page.
         if (tracks.isNotEmpty) Flexible(child: _PlayAllButtons(tracks: tracks)),
@@ -98,7 +150,7 @@ class AllSongsPage extends StatelessWidget {
           builder: (context, box) {
             final title = PageTitle(title: 'Songs', subtitle: summary);
             // Too narrow to share a line: the actions go under the title.
-            if (box.maxWidth < 640) {
+            if (box.maxWidth < 840) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [title, const SizedBox(height: 14), actions],
@@ -138,6 +190,59 @@ class AllSongsPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Narrows the list as you type: a glass pill with a clear button.
+class _FilterField extends StatelessWidget {
+  final TextEditingController controller;
+
+  const _FilterField({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.only(left: 12, right: 4),
+      decoration: BoxDecoration(
+        color: s.hover,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: s.line),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.filter_list_rounded, size: 18, color: s.dim),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              style: sleeveBody(14, color: s.text),
+              cursorColor: s.mew,
+              decoration: InputDecoration(
+                isCollapsed: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                hintText: 'Filter songs',
+                hintStyle: sleeveBody(14, color: s.dim),
+              ),
+            ),
+          ),
+          if (controller.text.isNotEmpty)
+            IconButton(
+              tooltip: 'Clear filter',
+              onPressed: controller.clear,
+              icon: Icon(Icons.close_rounded, size: 16, color: s.dim),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: EdgeInsets.zero,
+            )
+          else
+            const SizedBox(width: 8),
+        ],
+      ),
     );
   }
 }

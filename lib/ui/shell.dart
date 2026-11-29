@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -696,6 +697,10 @@ class _Sidebar extends StatelessWidget {
               _SearchButton(onTap: onSearch),
             const SizedBox(height: 18),
             ...items,
+            if (!compact) ...[
+              const SizedBox(height: 22),
+              _LibraryFolders(source: library.source.description),
+            ],
             const Spacer(),
             if (compact)
               Center(
@@ -713,6 +718,63 @@ class _Sidebar extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Where the library is read from, under the sidebar's sections.
+class _LibraryFolders extends StatelessWidget {
+  /// The source's own description: one folder per line, joined by "and".
+  final String source;
+
+  const _LibraryFolders({required this.source});
+
+  /// A folder as people write it: the home directory as `~`.
+  static String _short(String path) {
+    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    if (home != null && home.isNotEmpty && path.startsWith(home)) {
+      return '~${path.substring(home.length)}';
+    }
+    return path;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    final folders = source
+        .split('\n')
+        .map((l) => l.replaceFirst(RegExp(r'^and '), '').trim())
+        .where((l) => l.isNotEmpty);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('FOLDERS', style: sectionLabelStyle(context)),
+          const SizedBox(height: 8),
+          for (final f in folders)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.folder_rounded, size: 18, color: s.dim),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Tooltip(
+                      message: f,
+                      child: Text(
+                        _short(f),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sleeveBody(14, color: s.soft),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

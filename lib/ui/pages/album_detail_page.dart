@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/library/command_search.dart';
 import '../../core/models/album.dart';
 import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import '../theme.dart';
 import '../widgets/album_art.dart';
+import '../widgets/command_prompt.dart' show runCommand;
 import '../widgets/edit_track_info_dialog.dart';
 import '../widgets/library_navigation.dart';
 import '../widgets/phone_header.dart';
@@ -152,7 +154,8 @@ class AlbumDetailPage extends StatelessWidget {
   }
 }
 
-/// Play all and Shuffle for the album.
+/// Play all and Shuffle for the album, and on desktop Play next, which
+/// queues the whole album behind the current song.
 class _Actions extends StatelessWidget {
   final Album album;
 
@@ -181,11 +184,29 @@ class _Actions extends StatelessWidget {
     );
 
     if (!fillWidth) {
+      final next = PillButton(
+        icon: Icons.playlist_play_rounded,
+        label: 'Play next',
+        minHeight: 44,
+        onPressed: () => runCommand(
+          context,
+          CommandVerb.next,
+          CommandMatch(
+            kind: MatchKind.album,
+            label: album.name,
+            tracks: album.tracks,
+            album: album,
+            score: 0,
+          ),
+        ),
+      );
       return Row(
         children: [
           Flexible(child: play),
           const SizedBox(width: 10),
           Flexible(child: shuffle),
+          const SizedBox(width: 10),
+          Flexible(child: next),
         ],
       );
     }
