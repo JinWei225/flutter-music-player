@@ -299,6 +299,85 @@ class _BlurredCover extends StatelessWidget {
   }
 }
 
+/// A pill that goes back to a list: `‹ Albums`.
+class BackPill extends StatelessWidget {
+  final String label;
+  final VoidCallback onBack;
+
+  const BackPill({super.key, required this.label, required this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    return Semantics(
+      button: true,
+      label: 'Back to ${label.toLowerCase()}',
+      excludeSemantics: true,
+      child: Material(
+        color: s.hover,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onBack,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.chevron_left_rounded, size: 22, color: s.text),
+                const SizedBox(width: 2),
+                Text(
+                  label,
+                  style: sleeveBody(14, weight: FontWeight.w500, color: s.text),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section's heading with an optional link to the full page on the right.
+class SectionHeader extends StatelessWidget {
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.action,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: sleeveDisplay(22, weight: FontWeight.w700, color: s.text),
+            ),
+          ),
+          if (action != null)
+            TextButton(onPressed: onAction, child: Text(action!))
+          else
+            const SizedBox(height: 40),
+        ],
+      ),
+    );
+  }
+}
+
 /// Mewsic's mark: an "m" with cat ears and two eyes, in Mewsic's orange.
 class MewsicMark extends StatelessWidget {
   final double size;

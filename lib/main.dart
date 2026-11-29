@@ -111,7 +111,12 @@ class MusicPlayerApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ThemeController(settings)),
         ChangeNotifierProvider(create: (_) => LyricsToggle(settings)),
         ChangeNotifierProvider(
-          create: (_) => RecentAlbums(settings, player),
+          create: (_) => RecentAlbums(
+            settings,
+            player: player,
+            current: () => player.currentTrack,
+            albums: () => library.albums,
+          ),
         ),
       ],
       child: Consumer<ThemeController>(

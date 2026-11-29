@@ -5,6 +5,7 @@ import '../../core/models/track.dart';
 import '../sleeve.dart';
 import '../theme.dart';
 import 'album_art.dart';
+import 'library_navigation.dart';
 import 'phone_header.dart';
 import 'player/transport_buttons.dart';
 import 'sleeve_widgets.dart';
@@ -42,10 +43,10 @@ String sortArrow(SortDirection d) => d == SortDirection.ascending ? '↑' : '↓
 
 /// One row in a track listing. [leading] is the row's index or track number.
 ///
-/// When [onPlayNext] or [onEdit] is given the row grows a menu -- reached by
-/// right-click, a long press, or the `⋯` button that appears on hover --
-/// with an entry for each: queue the track to play next, or open its tags
-/// for editing.
+/// When any of [onPlayNext], [onGoToArtist], [onEdit] or [onReveal] is
+/// given the row grows a menu -- reached by right-click, a long press, or
+/// the `⋯` button that appears on hover -- with an entry for each: queue the
+/// track to play next, open its artist, edit its tags, or show its file.
 class TrackRow extends StatefulWidget {
   final String leading;
   final String title;
@@ -55,7 +56,9 @@ class TrackRow extends StatefulWidget {
   final bool isCurrent;
   final VoidCallback onPlay;
   final VoidCallback? onPlayNext;
+  final VoidCallback? onGoToArtist;
   final VoidCallback? onEdit;
+  final VoidCallback? onReveal;
 
   /// Shows this track's cover beside the title. Left out where every row
   /// shares one cover, as on an album's page.
@@ -71,11 +74,17 @@ class TrackRow extends StatefulWidget {
     this.artist,
     this.album,
     this.onPlayNext,
+    this.onGoToArtist,
     this.onEdit,
+    this.onReveal,
     this.art,
   });
 
-  bool get hasMenu => onPlayNext != null || onEdit != null;
+  bool get hasMenu =>
+      onPlayNext != null ||
+      onGoToArtist != null ||
+      onEdit != null ||
+      onReveal != null;
 
   @override
   State<TrackRow> createState() => _TrackRowState();
@@ -89,13 +98,19 @@ class _TrackRowState extends State<TrackRow> {
       context,
       at,
       playNext: widget.onPlayNext != null,
+      goToArtist: widget.onGoToArtist != null,
       edit: widget.onEdit != null,
+      reveal: widget.onReveal != null,
     );
     switch (choice) {
       case TrackAction.playNext:
         widget.onPlayNext?.call();
+      case TrackAction.goToArtist:
+        widget.onGoToArtist?.call();
       case TrackAction.edit:
         widget.onEdit?.call();
+      case TrackAction.reveal:
+        widget.onReveal?.call();
       case null:
         break;
     }
@@ -307,7 +322,7 @@ class _MoreButton extends StatelessWidget {
 }
 
 /// What the row menu can do.
-enum TrackAction { playNext, edit }
+enum TrackAction { playNext, goToArtist, edit, reveal }
 
 /// Shows the row menu at [at], with the entries asked for. Returns the
 /// chosen action, or null when dismissed.
@@ -315,7 +330,9 @@ Future<TrackAction?> showTrackMenu(
   BuildContext context,
   Offset at, {
   bool playNext = true,
+  bool goToArtist = false,
   bool edit = false,
+  bool reveal = false,
 }) {
   final s = SleeveColors.of(context);
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
@@ -347,7 +364,17 @@ Future<TrackAction?> showTrackMenu(
     items: [
       if (playNext)
         item(TrackAction.playNext, Icons.playlist_play_rounded, 'Play next'),
+      if (goToArtist)
+        item(TrackAction.goToArtist, Icons.person_rounded, 'Go to artist'),
+      if ((playNext || goToArtist) && (edit || reveal))
+        const PopupMenuDivider(height: 9),
       if (edit) item(TrackAction.edit, Icons.edit_rounded, 'Edit info…'),
+      if (reveal)
+        item(
+          TrackAction.reveal,
+          Icons.folder_open_rounded,
+          'Show in $fileManagerName',
+        ),
     ],
   );
 }

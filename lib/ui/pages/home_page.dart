@@ -9,6 +9,7 @@ import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import '../widgets/album_card.dart';
 import '../widgets/edit_track_info_dialog.dart';
+import '../widgets/library_navigation.dart';
 import '../widgets/phone_header.dart';
 import '../widgets/play_next.dart';
 import '../widgets/sleeve_widgets.dart';
@@ -79,14 +80,14 @@ class HomePage extends StatelessWidget {
     final title = greeting(DateTime.now());
 
     final sections = [
-      _SectionHeader(
+      SectionHeader(
         title: shelfTitle,
         action: 'All albums',
         onAction: onShowAlbums,
       ),
       const SizedBox(height: 10),
       if (phone)
-        _AlbumStrip(albums: shelf, onOpenAlbum: onOpenAlbum)
+        AlbumStrip(albums: shelf, onOpen: onOpenAlbum)
       else
         _AlbumRow(albums: shelf, onOpenAlbum: onOpenAlbum),
       SizedBox(height: phone ? 20 : 28),
@@ -193,40 +194,6 @@ class _StartButtons extends StatelessWidget {
   }
 }
 
-/// A section's heading with a link to the full page on the right.
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final String action;
-  final VoidCallback onAction;
-
-  const _SectionHeader({
-    required this.title,
-    required this.action,
-    required this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final s = SleeveColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(left: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: sleeveDisplay(22, weight: FontWeight.w700, color: s.text),
-            ),
-          ),
-          TextButton(onPressed: onAction, child: Text(action)),
-        ],
-      ),
-    );
-  }
-}
-
 /// One row of album cards, as many as fit the width (the desktop shelf).
 class _AlbumRow extends StatelessWidget {
   final List<Album> albums;
@@ -253,10 +220,10 @@ class _AlbumRow extends StatelessWidget {
                 if (i > 0) const SizedBox(width: _kCardGap),
                 Expanded(
                   child: i < shown.length
-                      ? _ShelfCard(
+                      ? PlayableAlbumCard(
                           album: shown[i],
                           index: i,
-                          onOpenAlbum: onOpenAlbum,
+                          onOpen: onOpenAlbum,
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -265,62 +232,6 @@ class _AlbumRow extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// The phone's shelf: a strip of cards that scrolls sideways.
-class _AlbumStrip extends StatelessWidget {
-  final List<Album> albums;
-  final ValueChanged<Album> onOpenAlbum;
-
-  const _AlbumStrip({required this.albums, required this.onOpenAlbum});
-
-  static const double _cardWidth = 160;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: _cardWidth - kAlbumCardPadding * 2 + kAlbumCardChrome,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: albums.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 4),
-        itemBuilder: (context, i) => SizedBox(
-          width: _cardWidth,
-          child: _ShelfCard(
-            album: albums[i],
-            index: i,
-            onOpenAlbum: onOpenAlbum,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ShelfCard extends StatelessWidget {
-  final Album album;
-  final int index;
-  final ValueChanged<Album> onOpenAlbum;
-
-  const _ShelfCard({
-    required this.album,
-    required this.index,
-    required this.onOpenAlbum,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final s = SleeveColors.of(context);
-    final current = context.select<PlayerModel, Track?>((p) => p.currentTrack);
-    return AlbumCard(
-      album: album,
-      tint: s.placeholderTints[index % s.placeholderTints.length],
-      playing: current != null && album.tracks.contains(current),
-      onTap: () => onOpenAlbum(album),
-      onPlay: () =>
-          context.read<PlayerModel>().playTracks(album.tracks, shuffle: false),
     );
   }
 }
@@ -360,12 +271,14 @@ class _SongPreview extends StatelessWidget {
               // The whole library plays, in its current order, from here.
               onPlay: () => player.playTracks(tracks, startIndex: i),
               onPlayNext: playNextAction(context, shown[i]),
+              onGoToArtist: goToArtistAction(context, shown[i]),
               onEdit: editTrackAction(context, shown[i]),
+              onReveal: revealAction(context, shown[i]),
             ),
         ],
       ),
     );
-    final header = _SectionHeader(
+    final header = SectionHeader(
       title: 'Songs',
       action: 'See all ${tracks.length}',
       onAction: onShowSongs,

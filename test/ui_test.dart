@@ -10,6 +10,8 @@ import 'package:custom_music_player/platform/lyrics_store.dart';
 import 'package:custom_music_player/platform/settings_store.dart';
 import 'package:custom_music_player/ui/pages/album_detail_page.dart';
 import 'package:custom_music_player/ui/pages/albums_page.dart';
+import 'package:custom_music_player/ui/pages/artist_detail_page.dart';
+import 'package:custom_music_player/ui/pages/artists_page.dart';
 import 'package:custom_music_player/ui/pages/all_songs_page.dart';
 import 'package:custom_music_player/ui/pages/home_page.dart';
 import 'package:custom_music_player/ui/shell.dart';
@@ -67,7 +69,12 @@ void main() {
         ChangeNotifierProvider(create: (_) => ThemeController(settings)),
         ChangeNotifierProvider(create: (_) => LyricsToggle(settings)),
         ChangeNotifierProvider(
-          create: (_) => RecentAlbums(settings, player),
+          create: (_) => RecentAlbums(
+            settings,
+            player: player,
+            current: () => player.currentTrack,
+            albums: () => library.albums,
+          ),
         ),
       ],
       child: Consumer<ThemeController>(
@@ -494,6 +501,60 @@ void main() {
       expect(find.text('Shuffle'), findsOneWidget);
       expect(find.text('Play all'), findsOneWidget);
       expect(find.byType(AlbumCard), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Artists', () {
+    testWidgets('lists the artists and opens one', (tester) async {
+      await pumpApp(tester);
+
+      await openSection(tester, 'Artists');
+      expect(find.byType(ArtistsPage), findsOneWidget);
+      expect(find.text('YEJI'), findsWidgets);
+      expect(find.text('NAYEON'), findsWidgets);
+
+      await tester.tap(find.text('YEJI').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ArtistDetailPage), findsOneWidget);
+      expect(find.text('ARTIST'), findsOneWidget);
+      expect(find.text('AIR - EP'), findsWidgets);
+
+      await tester.tap(find.text('Play all'));
+      await tester.pumpAndSettle();
+      expect(player.currentTrack?.artist, 'YEJI');
+      expect(player.queueInPlayOrder.map((t) => t.album).toSet(), {
+        'AIR - EP',
+      });
+    });
+
+    testWidgets('Go to artist from a song opens its artist', (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.text('CAKE').first, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Go to artist'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ArtistDetailPage), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ArtistDetailPage),
+          matching: find.text('ITZY'),
+        ),
+        // The heading, and the artist line on each of their album cards.
+        findsWidgets,
+      );
+    });
+
+    testWidgets('fits a phone without overflowing', (tester) async {
+      await pumpApp(tester, size: const Size(400, 860));
+
+      await openSection(tester, 'Artists');
+      expect(find.byType(ArtistsPage), findsOneWidget);
+      await tester.tap(find.text('NAYEON').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ArtistDetailPage), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

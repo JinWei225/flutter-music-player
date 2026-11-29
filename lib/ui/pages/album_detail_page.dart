@@ -7,6 +7,7 @@ import '../sleeve.dart';
 import '../theme.dart';
 import '../widgets/album_art.dart';
 import '../widgets/edit_track_info_dialog.dart';
+import '../widgets/library_navigation.dart';
 import '../widgets/phone_header.dart';
 import '../widgets/play_next.dart';
 import '../widgets/sleeve_widgets.dart';
@@ -41,7 +42,9 @@ class AlbumDetailPage extends StatelessWidget {
         isCurrent: current == t,
         onPlay: () => player.playTracks(album.tracks, startIndex: i),
         onPlayNext: playNextAction(context, t),
+        onGoToArtist: goToArtistAction(context, t),
         onEdit: editTrackAction(context, t),
+        onReveal: revealAction(context, t),
       );
     }
 
@@ -54,7 +57,7 @@ class AlbumDetailPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: _BackButton(onBack: onBack),
+              child: BackPill(label: 'Albums', onBack: onBack),
             ),
           ),
           Padding(
@@ -89,7 +92,7 @@ class AlbumDetailPage extends StatelessWidget {
       children: [
         Align(
           alignment: Alignment.centerLeft,
-          child: _BackButton(onBack: onBack),
+          child: BackPill(label: 'Albums', onBack: onBack),
         ),
         const SizedBox(height: 14),
         Glass(
@@ -145,46 +148,6 @@ class AlbumDetailPage extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Back to the albums grid.
-class _BackButton extends StatelessWidget {
-  final VoidCallback onBack;
-
-  const _BackButton({required this.onBack});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = SleeveColors.of(context);
-    return Semantics(
-      button: true,
-      label: 'Back to albums',
-      excludeSemantics: true,
-      child: Material(
-        color: s.hover,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onBack,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.chevron_left_rounded, size: 22, color: s.text),
-                const SizedBox(width: 2),
-                Text(
-                  'Albums',
-                  style: sleeveBody(14, weight: FontWeight.w500, color: s.text),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

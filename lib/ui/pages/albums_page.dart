@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/library/library_model.dart';
 import '../../core/models/album.dart';
-import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import '../widgets/album_card.dart';
 import '../widgets/phone_header.dart';
@@ -24,7 +23,6 @@ class AlbumsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = SleeveColors.of(context);
     final library = context.watch<LibraryModel>();
-    final current = context.watch<PlayerModel>().currentTrack;
     final albums = library.albums;
     final phone = isPhoneLayout(context);
     final subtitle = '${albums.length} albums · sorted by name';
@@ -58,16 +56,10 @@ class AlbumsPage extends StatelessWidget {
                       tile - kAlbumCardPadding * 2 + kAlbumCardChrome,
                 ),
                 itemCount: albums.length,
-                itemBuilder: (context, i) => AlbumCard(
+                itemBuilder: (context, i) => PlayableAlbumCard(
                   album: albums[i],
-                  tint: s.placeholderTints[i % s.placeholderTints.length],
-                  playing:
-                      current != null && albums[i].tracks.contains(current),
-                  onTap: () => onOpenAlbum(albums[i]),
-                  onPlay: () => context.read<PlayerModel>().playTracks(
-                    albums[i].tracks,
-                    shuffle: false,
-                  ),
+                  index: i,
+                  onOpen: onOpenAlbum,
                 ),
               );
             },

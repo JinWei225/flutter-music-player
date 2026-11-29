@@ -6,6 +6,7 @@ import 'package:mewsic_tagfix/mewsic_tagfix.dart';
 import '../../platform/artwork_store.dart';
 import '../../platform/library_source.dart';
 import '../models/album.dart';
+import '../models/artist.dart';
 import '../models/track.dart';
 
 /// Writes [edit] into the file at [path]. Swapped out in tests.
@@ -50,6 +51,19 @@ class LibraryModel extends ChangeNotifier {
   bool get hasLoaded => _loaded;
   String? get error => _error;
   List<Album> get albums => _albums;
+
+  /// The albums' artists, alphabetically. Worked out once per regrouping of
+  /// the albums.
+  List<Artist> get artists {
+    if (!identical(_artistsFrom, _albums)) {
+      _artistsFrom = _albums;
+      _artists = Artist.group(_albums);
+    }
+    return _artists;
+  }
+
+  List<Album>? _artistsFrom;
+  List<Artist> _artists = const [];
   int get trackCount => _tracks.length;
   SortField get sortField => _sortField;
   SortDirection get sortDirection => _sortDirection;

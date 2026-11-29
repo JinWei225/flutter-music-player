@@ -6,6 +6,7 @@ import '../../core/models/track.dart';
 import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import '../widgets/edit_track_info_dialog.dart';
+import '../widgets/library_navigation.dart';
 import '../widgets/phone_header.dart';
 import '../widgets/play_next.dart';
 import '../widgets/sleeve_widgets.dart';
@@ -53,7 +54,9 @@ class AllSongsPage extends StatelessWidget {
                 // currently sorted.
                 onPlay: () => player.playTracks(tracks, startIndex: i),
                 onPlayNext: playNextAction(context, t),
+                onGoToArtist: goToArtistAction(context, t),
                 onEdit: editTrackAction(context, t),
+                onReveal: revealAction(context, t),
               );
             },
           );

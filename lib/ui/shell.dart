@@ -8,22 +8,26 @@ import '../core/library/command_search.dart';
 import '../core/library/library_links.dart';
 import '../core/library/library_model.dart';
 import '../core/models/album.dart';
+import '../core/models/artist.dart';
 import '../core/player/player_model.dart';
 import '../platform/app_links.dart';
 import 'breakpoints.dart';
 import 'pages/album_detail_page.dart';
 import 'pages/albums_page.dart';
+import 'pages/artist_detail_page.dart';
+import 'pages/artists_page.dart';
 import 'pages/all_songs_page.dart';
 import 'pages/home_page.dart';
 import 'sleeve.dart';
 import 'theme.dart';
 import 'widgets/command_prompt.dart';
+import 'widgets/library_navigation.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/now_playing_panel.dart';
 import 'widgets/player_bar.dart';
 import 'widgets/sleeve_widgets.dart';
 
-enum _Section { home, allSongs, albums }
+enum _Section { home, allSongs, albums, artists }
 
 /// Slide-over width on medium layouts; docked width above them.
 const double _kPanelWidthMedium = 320;
@@ -39,6 +43,10 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   _Section _section = _Section.home;
   Album? _openAlbum;
+
+  /// The artist whose page is open in Artists, by name: tag edits regroup
+  /// the library, so the [Artist] object itself would go stale.
+  String? _openArtist;
 
   /// Null until the user toggles it, at which point their choice sticks.
   /// Until then the panel follows [_nowPlayingOpen]'s default.
@@ -284,6 +292,7 @@ class _AppShellState extends State<AppShell> {
       // Leaving and re-entering Albums should land on the grid, not the last
       // album the user happened to open.
       if (section == _Section.albums) _openAlbum = null;
+      if (section == _Section.artists) _openArtist = null;
     });
     _focusNode.requestFocus();
   }
@@ -308,17 +317,37 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      focusNode: _focusNode,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: LayoutBuilder(
-        builder: (context, constraints) =>
-            constraints.maxWidth < kCompactBreakpoint
-            ? _buildCompact()
-            : _buildWide(context, constraints.maxWidth),
+    return LibraryNavigation(
+      openArtist: _showArtist,
+      openAlbum: _showAlbum,
+      child: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth < kCompactBreakpoint
+              ? _buildCompact()
+              : _buildWide(context, constraints.maxWidth),
+        ),
       ),
     );
+  }
+
+  void _showArtist(String name) {
+    setState(() {
+      _section = _Section.artists;
+      _openArtist = name;
+    });
+    _focusNode.requestFocus();
+  }
+
+  void _showAlbum(Album album) {
+    setState(() {
+      _section = _Section.albums;
+      _openAlbum = album;
+    });
+    _focusNode.requestFocus();
   }
 
   // --- desktop / tablet -----------------------------------------------------
@@ -436,15 +465,23 @@ class _AppShellState extends State<AppShell> {
   Widget _buildBody() {
     if (_section == _Section.home) {
       return HomePage(
-        onOpenAlbum: (a) => setState(() {
-          _section = _Section.albums;
-          _openAlbum = a;
-        }),
+        onOpenAlbum: _showAlbum,
         onShowAlbums: () => _select(_Section.albums),
         onShowSongs: () => _select(_Section.allSongs),
       );
     }
     if (_section == _Section.allSongs) return const AllSongsPage();
+    if (_section == _Section.artists) {
+      final artist = _currentOpenArtist();
+      if (artist != null) {
+        return ArtistDetailPage(
+          artist: artist,
+          onBack: () => setState(() => _openArtist = null),
+          onOpenAlbum: _showAlbum,
+        );
+      }
+      return ArtistsPage(onOpenArtist: (a) => _showArtist(a.name));
+    }
     final album = _currentOpenAlbum();
     if (album != null) {
       return AlbumDetailPage(
@@ -459,6 +496,17 @@ class _AppShellState extends State<AppShell> {
   /// regroups the albums, so the object opened earlier can go stale -- or,
   /// if the album was renamed out from under the page, vanish, in which case
   /// the list is shown instead.
+  /// The open artist as the library now has them, or null (showing the
+  /// list) if they are no longer in it.
+  Artist? _currentOpenArtist() {
+    final name = _openArtist;
+    if (name == null) return null;
+    for (final a in context.watch<LibraryModel>().artists) {
+      if (a.name == name) return a;
+    }
+    return null;
+  }
+
   Album? _currentOpenAlbum() {
     final opened = _openAlbum;
     if (opened == null) return null;
@@ -594,6 +642,15 @@ class _Sidebar extends StatelessWidget {
         selected: section == _Section.albums,
         compact: compact,
         onTap: () => onSelect(_Section.albums),
+      ),
+      const SizedBox(height: 2),
+      _NavItem(
+        icon: Icons.person_rounded,
+        label: 'Artists',
+        count: library.artists.length,
+        selected: section == _Section.artists,
+        compact: compact,
+        onTap: () => onSelect(_Section.artists),
       ),
     ];
 
@@ -841,6 +898,8 @@ class _PhoneTabs extends StatelessWidget {
           tab('Songs', Icons.music_note_rounded, _Section.allSongs),
           const SizedBox(width: 4),
           tab('Albums', Icons.album_rounded, _Section.albums),
+          const SizedBox(width: 4),
+          tab('Artists', Icons.person_rounded, _Section.artists),
         ],
       ),
     );

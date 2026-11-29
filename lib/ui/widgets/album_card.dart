@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/models/album.dart';
+import '../../core/models/track.dart';
+import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import '../theme.dart';
 import 'album_art.dart';
@@ -156,6 +159,68 @@ class _PlayButton extends StatelessWidget {
             height: 48,
             child: Icon(Icons.play_arrow_rounded, size: 26, color: s.onMew),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An [AlbumCard] wired to the player: lit while one of its songs plays,
+/// playable from its hover button, and tinted by its place in a list when
+/// it has no cover.
+class PlayableAlbumCard extends StatelessWidget {
+  final Album album;
+
+  /// Its place in the list it sits in, which picks its placeholder tint.
+  final int index;
+  final ValueChanged<Album> onOpen;
+
+  const PlayableAlbumCard({
+    super.key,
+    required this.album,
+    required this.index,
+    required this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    final current = context.select<PlayerModel, Track?>((p) => p.currentTrack);
+    return AlbumCard(
+      album: album,
+      tint: s.placeholderTints[index % s.placeholderTints.length],
+      playing: current != null && album.tracks.contains(current),
+      onTap: () => onOpen(album),
+      onPlay: () =>
+          context.read<PlayerModel>().playTracks(album.tracks, shuffle: false),
+    );
+  }
+}
+
+/// A strip of album cards that scrolls sideways, for a phone.
+class AlbumStrip extends StatelessWidget {
+  final List<Album> albums;
+  final ValueChanged<Album> onOpen;
+  final double cardWidth;
+
+  const AlbumStrip({
+    super.key,
+    required this.albums,
+    required this.onOpen,
+    this.cardWidth = 160,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: cardWidth - kAlbumCardPadding * 2 + kAlbumCardChrome,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: albums.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
+        itemBuilder: (context, i) => SizedBox(
+          width: cardWidth,
+          child: PlayableAlbumCard(album: albums[i], index: i, onOpen: onOpen),
         ),
       ),
     );
