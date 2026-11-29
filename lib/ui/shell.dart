@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -303,9 +304,14 @@ class _AppShellState extends State<AppShell> {
     // shortcuts. (The prompt itself turns Space into play/pause while it
     // is empty.)
     if (_promptFocus.hasFocus) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.slash &&
-        _promptFocus.context != null) {
-      _promptFocus.requestFocus();
+    final keys = HardwareKeyboard.instance;
+    final searchChord =
+        event.logicalKey == LogicalKeyboardKey.keyK &&
+        (keys.isMetaPressed || keys.isControlPressed);
+    if (searchChord ||
+        (event.logicalKey == LogicalKeyboardKey.slash &&
+            _promptFocus.context != null)) {
+      _openPrompt('');
       return KeyEventResult.handled;
     }
     if (event.logicalKey != LogicalKeyboardKey.space) {
@@ -764,7 +770,12 @@ class _SearchButton extends StatelessWidget {
                   color: s.hover,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Text('/', style: sleeveBody(12, color: s.dim)),
+                child: Text(
+                  defaultTargetPlatform == TargetPlatform.macOS
+                      ? '⌘K'
+                      : 'Ctrl K',
+                  style: sleeveBody(12, color: s.dim),
+                ),
               ),
             ],
           ),

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:custom_music_player/core/library/command_search.dart';
 import 'package:custom_music_player/core/library/library_model.dart';
 import 'package:custom_music_player/core/library/recent_albums.dart';
 import 'package:custom_music_player/core/models/album.dart';
@@ -1135,15 +1136,23 @@ void main() {
     ) async {
       await pumpApp(tester);
 
-      // "air" is the song first, then the album.
+      // Down goes to the second result as shown: the best match first,
+      // then the rest grouped by kind.
       await tester.enterText(prompt(), 'air');
       await tester.pumpAndSettle();
+      final shown = CommandResults.visible(
+        searchLibrary('air', library.albums, limit: 8),
+        null,
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(player.currentTrack?.title, 'Air');
-      expect(player.queueInPlayOrder.length, 4);
+      final second = shown[1];
+      expect(
+        player.currentTrack,
+        second.tracks[second.kind == MatchKind.song ? second.startIndex : 0],
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.slash);
       await tester.enterText(prompt(), 'nayeon');
@@ -1157,6 +1166,47 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(promptFocused(tester), isFalse);
+    });
+
+    testWidgets('a kind chip narrows the results to that kind', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      await tester.enterText(prompt(), 'air');
+      await tester.pumpAndSettle();
+      expect(find.text('Top result'.toUpperCase()), findsOneWidget);
+      await tester.tap(find.text('Albums · 1'));
+      await tester.pumpAndSettle();
+      // The prompt keeps the keyboard, so Enter plays the one album.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(player.currentTrack?.title, 'Air');
+      expect(player.queueInPlayOrder.length, 4);
+    });
+
+    testWidgets('the top result plays next from its own button', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(find.text('ABCD').first);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.enterText(prompt(), 'cake');
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CommandResults),
+          matching: find.text('Play next'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(player.currentTrack?.title, 'ABCD');
+      expect(
+        player.queueInPlayOrder[player.currentQueuePosition + 1].title,
+        'CAKE',
+      );
     });
 
     testWidgets('on a phone the search button opens it as a sheet', (

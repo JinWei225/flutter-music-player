@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,7 @@ import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import '../theme.dart';
 import 'album_art.dart';
+import 'sleeve_widgets.dart';
 
 // A kew-style prompt: type an artist, album or song and press Enter to play
 // it. `shuffle <query>` plays the match shuffled and `next <query>` queues it
@@ -77,6 +79,19 @@ InputDecoration _bare(String hint, SleeveColors s) => InputDecoration(
   hintStyle: sleeveBody(14, color: s.dim),
 );
 
+/// What Enter does with the modifiers held: Shift shuffles, Cmd (Ctrl
+/// off a Mac) queues next, plain Enter does what the typed verb says.
+CommandVerb _verbForEnter(CommandVerb typed) {
+  final keys = HardwareKeyboard.instance;
+  if (keys.isShiftPressed) return CommandVerb.shuffle;
+  if (keys.isMetaPressed || keys.isControlPressed) return CommandVerb.next;
+  return typed;
+}
+
+/// The modifier key that queues next, as the hints spell it.
+String get _nextKey =>
+    defaultTargetPlatform == TargetPlatform.macOS ? '⌘↵' : 'Ctrl ↵';
+
 String _verbLabel(CommandVerb verb) => switch (verb) {
   CommandVerb.play => 'play',
   CommandVerb.shuffle => 'shuffle',
@@ -111,6 +126,9 @@ class _CommandPromptState extends State<CommandPrompt> {
   final _overlay = OverlayPortalController();
   final _link = LayerLink();
   int _selected = 0;
+
+  /// Narrows the matches to one kind, from the chips over them.
+  MatchKind? _filter;
 
   @override
   void initState() {
@@ -192,7 +210,10 @@ class _CommandPromptState extends State<CommandPrompt> {
     }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      _run(command.verb, matches[_selected.clamp(0, matches.length - 1)]);
+      _run(
+        _verbForEnter(command.verb),
+        matches[_selected.clamp(0, matches.length - 1)],
+      );
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -201,11 +222,12 @@ class _CommandPromptState extends State<CommandPrompt> {
   @override
   Widget build(BuildContext context) {
     final s = SleeveColors.of(context);
-    final (command, matches) = _search(
+    final (command, found) = _search(
       context,
       _controller.text,
       _kDesktopResults,
     );
+    final matches = CommandResults.visible(found, _filter);
     final focused = widget.focusNode.hasFocus;
 
     return OverlayPortal(
@@ -228,9 +250,15 @@ class _CommandPromptState extends State<CommandPrompt> {
                 width: width,
                 child: CommandResults(
                   command: command,
-                  matches: matches,
+                  matches: found,
+                  filter: _filter,
+                  onFilter: (f) => setState(() {
+                    _filter = f;
+                    _selected = 0;
+                  }),
                   selected: _selected,
                   onPick: (m) => _run(command.verb, m),
+                  onRun: _run,
                   showKeys: true,
                 ),
               ),
@@ -267,7 +295,7 @@ class _CommandPromptState extends State<CommandPrompt> {
                   decoration: _bare(
                     focused
                         ? 'Artist, album or song  ·  shuffle …  ·  next …'
-                        : 'Search your library, or press / to play by name',
+                        : 'Search your library and play by name',
                     s,
                   ),
                 ),
@@ -304,6 +332,7 @@ class CommandSheet extends StatefulWidget {
 
 class _CommandSheetState extends State<CommandSheet> {
   late final _controller = TextEditingController(text: widget.initialQuery);
+  MatchKind? _filter;
 
   @override
   void initState() {
@@ -324,15 +353,11 @@ class _CommandSheetState extends State<CommandSheet> {
     navigator.pop();
   }
 
-
   @override
   Widget build(BuildContext context) {
     final s = SleeveColors.of(context);
-    final (command, matches) = _search(
-      context,
-      _controller.text,
-      _kPhoneResults,
-    );
+    final (command, found) = _search(context, _controller.text, _kPhoneResults);
+    final matches = CommandResults.visible(found, _filter);
 
     return Material(
       color: s.surface,
@@ -426,9 +451,12 @@ class _CommandSheetState extends State<CommandSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: CommandResults(
                           command: command,
-                          matches: matches,
+                          matches: found,
+                          filter: _filter,
+                          onFilter: (f) => setState(() => _filter = f),
                           selected: 0,
                           onPick: (m) => _run(command.verb, m),
+                          onRun: _run,
                           rowHeight: 60,
                           boxed: false,
                         ),
@@ -442,35 +470,84 @@ class _CommandSheetState extends State<CommandSheet> {
   }
 }
 
-/// The match list shared by the desktop dropdown and the phone sheet: each
-/// match with its cover, name, what it is, and its length.
+/// The match list shared by the desktop dropdown and the phone sheet: chips
+/// to narrow it to one kind, the best match as a card with its own play
+/// buttons, then the rest grouped into songs, albums and artists.
 class CommandResults extends StatelessWidget {
   final ParsedCommand command;
+
+  /// Every match, before [filter]; the chips count these.
   final List<CommandMatch> matches;
+  final MatchKind? filter;
+  final ValueChanged<MatchKind?> onFilter;
+
+  /// Index into [visible] of the match Enter would run.
   final int selected;
+
+  /// A row or the card was tapped: run it as the typed verb says.
   final ValueChanged<CommandMatch> onPick;
+
+  /// One of the card's buttons was pressed.
+  final void Function(CommandVerb verb, CommandMatch match) onRun;
   final double rowHeight;
 
   /// Draws the frosted panel of the desktop dropdown.
   final bool boxed;
 
-  /// Adds the `↑↓ select  ↵ play  esc close` line.
+  /// Adds the line of keyboard hints.
   final bool showKeys;
 
   const CommandResults({
     super.key,
     required this.command,
     required this.matches,
+    required this.filter,
+    required this.onFilter,
     required this.selected,
     required this.onPick,
+    required this.onRun,
     this.rowHeight = 56,
     this.boxed = true,
     this.showKeys = false,
   });
 
+  /// The order the results are shown, and arrowed through, in: the best
+  /// match first, then the others grouped by kind, each group in rank order.
+  static List<CommandMatch> visible(
+    List<CommandMatch> matches,
+    MatchKind? filter,
+  ) {
+    final kept = filter == null
+        ? matches
+        : [
+            for (final m in matches)
+              if (m.kind == filter) m,
+          ];
+    if (kept.isEmpty) return kept;
+    return [
+      kept.first,
+      for (final kind in _groupOrder)
+        for (final m in kept.skip(1))
+          if (m.kind == kind) m,
+    ];
+  }
+
+  static const _groupOrder = [
+    MatchKind.song,
+    MatchKind.album,
+    MatchKind.artist,
+  ];
+
+  static String _groupName(MatchKind kind) => switch (kind) {
+    MatchKind.song => 'Songs',
+    MatchKind.album => 'Albums',
+    MatchKind.artist => 'Artists',
+  };
+
   @override
   Widget build(BuildContext context) {
     final s = SleeveColors.of(context);
+    final shown = visible(matches, filter);
     Widget key(String label) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
@@ -488,24 +565,41 @@ class CommandResults extends StatelessWidget {
         Text(action, style: sleeveBody(12, color: s.dim)),
       ],
     );
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 6),
+      child: Text(text.toUpperCase(), style: sectionLabelStyle(context)),
+    );
 
     final rows = <Widget>[
-      if (matches.isEmpty)
+      _FilterChips(matches: matches, filter: filter, onFilter: onFilter),
+      if (shown.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Text(
             'No match for "${command.query}"',
             style: sleeveBody(14, color: s.dim),
           ),
+        )
+      else ...[
+        label('Top result'),
+        _TopResult(
+          match: shown.first,
+          selected: selected == 0,
+          onTap: () => onPick(shown.first),
+          onRun: (verb) => onRun(verb, shown.first),
         ),
-      for (var i = 0; i < matches.length; i++)
-        _ResultRow(
-          match: matches[i],
-          selected: i == selected,
-          height: rowHeight,
-          verb: _verbLabel(command.verb),
-          onTap: () => onPick(matches[i]),
-        ),
+        for (var i = 1; i < shown.length; i++) ...[
+          if (shown[i].kind != shown[i - 1].kind || i == 1)
+            label(_groupName(shown[i].kind)),
+          _ResultRow(
+            match: shown[i],
+            selected: i == selected,
+            height: rowHeight,
+            verb: _verbLabel(command.verb),
+            onTap: () => onPick(shown[i]),
+          ),
+        ],
+      ],
       if (showKeys)
         Container(
           margin: const EdgeInsets.only(top: 6),
@@ -517,8 +611,10 @@ class CommandResults extends StatelessWidget {
             spacing: 18,
             runSpacing: 6,
             children: [
-              hint('↑↓', 'select'),
+              hint('↑↓', 'move'),
               hint('↵', _verbLabel(command.verb)),
+              hint('⇧↵', 'shuffle'),
+              hint(_nextKey, 'play next'),
               hint('esc', 'close'),
             ],
           ),
@@ -540,6 +636,184 @@ class CommandResults extends StatelessWidget {
   }
 }
 
+/// All / Songs / Albums / Artists, each with how many matches it holds.
+class _FilterChips extends StatelessWidget {
+  final List<CommandMatch> matches;
+  final MatchKind? filter;
+  final ValueChanged<MatchKind?> onFilter;
+
+  const _FilterChips({
+    required this.matches,
+    required this.filter,
+    required this.onFilter,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    Widget chip(String label, MatchKind? kind) {
+      final on = filter == kind;
+      return Semantics(
+        selected: on,
+        button: true,
+        child: Material(
+          color: on ? s.text : s.hover,
+          shape: StadiumBorder(
+            side: on ? BorderSide.none : BorderSide(color: s.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onFilter(kind),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              child: Text(
+                label,
+                style: sleeveBody(
+                  13,
+                  weight: on ? FontWeight.w600 : FontWeight.w500,
+                  color: on ? s.ink : s.soft,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    int count(MatchKind kind) => matches.where((m) => m.kind == kind).length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          chip('All', null),
+          for (final kind in CommandResults._groupOrder)
+            if (count(kind) > 0)
+              chip('${CommandResults._groupName(kind)} · ${count(kind)}', kind),
+        ],
+      ),
+    );
+  }
+}
+
+/// The best match, larger, with Play, Shuffle and Play next of its own.
+class _TopResult extends StatelessWidget {
+  final CommandMatch match;
+  final bool selected;
+  final VoidCallback onTap;
+  final ValueChanged<CommandVerb> onRun;
+
+  const _TopResult({
+    required this.match,
+    required this.selected,
+    required this.onTap,
+    required this.onRun,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    final cover = match.tracks.isEmpty
+        ? null
+        : match.tracks[match.kind == MatchKind.song ? match.startIndex : 0];
+
+    Widget button(String label, CommandVerb verb, {bool primary = false}) =>
+        PillButton(
+          label: label,
+          primary: primary,
+          icon: switch (verb) {
+            CommandVerb.play => Icons.play_arrow_rounded,
+            CommandVerb.shuffle => Icons.shuffle_rounded,
+            CommandVerb.next => Icons.playlist_play_rounded,
+          },
+          onPressed: () => onRun(verb),
+        );
+
+    return Material(
+      color: selected ? s.text.withValues(alpha: 0.1) : s.hover,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AlbumArt(
+                    size: 64,
+                    track: cover,
+                    radius: 14,
+                    circle: match.kind == MatchKind.artist,
+                  ),
+                  const SizedBox(width: 14),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          match.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: sleeveDisplay(
+                            20,
+                            weight: FontWeight.w700,
+                            color: s.text,
+                          ),
+                        ),
+                        Text(
+                          _describe(match),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: sleeveBody(13, color: s.dim),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  button('Play', CommandVerb.play, primary: true),
+                  button('Shuffle', CommandVerb.shuffle),
+                  button('Play next', CommandVerb.next),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Song · YEJI · AIR - EP", "Album · ITZY · 6 songs", "Artist · …".
+String _describe(CommandMatch match) {
+  final count = match.tracks.length;
+  String songs(int n) => '$n ${n == 1 ? 'song' : 'songs'}';
+  switch (match.kind) {
+    case MatchKind.artist:
+      final albums = {for (final t in match.tracks) t.albumKey}.length;
+      return 'Artist · ${albums == 1 ? '1 album' : '$albums albums'} · '
+          '${songs(count)}';
+    case MatchKind.album:
+      return 'Album · ${match.album!.artist} · ${songs(count)}';
+    case MatchKind.song:
+      final t = match.tracks[match.startIndex];
+      return 'Song · ${t.artist} · ${t.album}';
+  }
+}
+
 class _ResultRow extends StatelessWidget {
   final CommandMatch match;
   final bool selected;
@@ -554,22 +828,6 @@ class _ResultRow extends StatelessWidget {
     required this.verb,
     required this.onTap,
   });
-
-  String _detail() {
-    final count = match.tracks.length;
-    String songs(int n) => '$n ${n == 1 ? 'song' : 'songs'}';
-    switch (match.kind) {
-      case MatchKind.artist:
-        final albums = {for (final t in match.tracks) t.albumKey}.length;
-        return 'Artist · ${albums == 1 ? '1 album' : '$albums albums'} · '
-            '${songs(count)}';
-      case MatchKind.album:
-        return 'Album · ${match.album!.artist} · ${songs(count)}';
-      case MatchKind.song:
-        final t = match.tracks[match.startIndex];
-        return 'Song · ${t.artist} · ${t.album}';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -614,7 +872,7 @@ class _ResultRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      _detail(),
+                      _describe(match),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: sleeveBody(12, color: s.dim),
@@ -629,10 +887,7 @@ class _ResultRow extends StatelessWidget {
                   style: sleeveBody(12, weight: FontWeight.w600, color: s.mew),
                 )
               else
-                Text(
-                  formatDuration(time),
-                  style: sleeveBody(12, color: s.dim),
-                ),
+                Text(formatDuration(time), style: sleeveBody(12, color: s.dim)),
             ],
           ),
         ),
