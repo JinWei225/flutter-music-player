@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../platform/settings_store.dart';
+import 'sleeve.dart';
 
 /// Holds the light/dark choice and writes it through to storage.
 class ThemeController extends ChangeNotifier {
@@ -19,244 +20,268 @@ class ThemeController extends ChangeNotifier {
   }
 }
 
-/// The bundled monospace face every [Text] inherits.
-const String kTerminalFont = 'JetBrainsMono';
-
+/// The Sleeve look: Inter and Bricolage Grotesque, rounded pills and
+/// panels, Mewsic's orange as the one accent. Glass panels and the blurred
+/// cover behind them are widgets ([Glass]), not theme settings.
 class AppTheme {
-  static ThemeData get dark => _build(Brightness.dark, TerminalColors.dark);
-  static ThemeData get light => _build(Brightness.light, TerminalColors.light);
+  static ThemeData get dark =>
+      _build(Brightness.dark, SleeveColors.dark, TerminalColors.dark);
+  static ThemeData get light =>
+      _build(Brightness.light, SleeveColors.light, TerminalColors.light);
 
-  static ThemeData _build(Brightness brightness, TerminalColors c) {
+  static ThemeData _build(
+    Brightness brightness,
+    SleeveColors s,
+    TerminalColors legacy,
+  ) {
     final scheme = ColorScheme(
       brightness: brightness,
-      primary: c.accent,
-      // Text on an accent (or ok-green) fill is the ground colour in both
-      // themes: dark on dark-theme fills, near-white on light-theme ones.
-      onPrimary: c.background,
-      secondary: c.accent,
-      onSecondary: c.background,
-      tertiary: c.ok,
-      onTertiary: c.background,
+      primary: s.mew,
+      onPrimary: s.onMew,
+      secondary: s.mew,
+      onSecondary: s.onMew,
+      tertiary: s.mew,
+      onTertiary: s.onMew,
       error: brightness == Brightness.dark
-          ? const Color(0xFFE5807A)
+          ? const Color(0xFFF2877F)
           : const Color(0xFFB3261E),
-      onError: c.background,
-      surface: c.background,
-      onSurface: c.text,
-      onSurfaceVariant: c.textDim,
-      surfaceContainerLowest: c.background,
-      surfaceContainerLow: c.surfaceRaised,
-      surfaceContainer: c.surfaceRaised,
-      surfaceContainerHigh: c.surfaceRaised,
-      surfaceContainerHighest: c.selection,
-      outline: c.border,
-      outlineVariant: c.border,
-      inverseSurface: c.surfaceRaised,
-      onInverseSurface: c.text,
-      shadow: Colors.transparent,
+      onError: brightness == Brightness.dark ? s.ink : Colors.white,
+      surface: s.ink,
+      onSurface: s.text,
+      onSurfaceVariant: s.dim,
+      surfaceContainerLowest: s.ink,
+      surfaceContainerLow: s.surface,
+      surfaceContainer: s.surface,
+      surfaceContainerHigh: s.surface,
+      surfaceContainerHighest: s.raised,
+      outline: s.line,
+      outlineVariant: s.line,
+      inverseSurface: s.text,
+      onInverseSurface: s.ink,
+      shadow: Colors.black,
       scrim: Colors.black,
       surfaceTint: Colors.transparent,
     );
 
-    const square = RoundedRectangleBorder(borderRadius: BorderRadius.zero);
-    final accentBox = RoundedRectangleBorder(
-      borderRadius: BorderRadius.zero,
-      side: BorderSide(color: c.accent),
+    const pill = StadiumBorder();
+    RoundedRectangleBorder rounded(double radius, {bool outlined = false}) =>
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: outlined ? BorderSide(color: s.line) : BorderSide.none,
+        );
+    final quietOverlay = WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.isEmpty ? null : s.hover,
+    );
+    const buttonPadding = WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: 18, vertical: 8),
     );
     final buttonText = WidgetStatePropertyAll(
-      const TextStyle(fontFamily: kTerminalFont, fontSize: 13, height: 1.5),
+      sleeveBody(14, weight: FontWeight.w600),
     );
-    final flatOverlay = WidgetStateProperty.resolveWith<Color?>(
-      (states) => states.isEmpty ? null : c.hover,
-    );
-
-    TextStyle body(double size, {FontWeight? weight, Color? color}) =>
-        TextStyle(
-          fontFamily: kTerminalFont,
-          fontSize: size,
-          height: 1.5,
-          fontWeight: weight,
-          color: color ?? c.text,
-        );
 
     final base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      fontFamily: kTerminalFont,
+      fontFamily: kBodyFont,
     );
 
+    // Sizes match what each slot was before the redesign, so screens that
+    // have not been rebuilt yet keep their layout; they move to the Sleeve
+    // scale as each screen is redone.
     return base.copyWith(
-      scaffoldBackgroundColor: c.background,
-      canvasColor: c.background,
-      dividerColor: c.border,
-      hoverColor: c.hover,
-      focusColor: c.hover,
-      highlightColor: c.hover,
+      scaffoldBackgroundColor: s.ink,
+      canvasColor: s.ink,
+      dividerColor: s.line,
+      hoverColor: s.hover,
+      focusColor: s.hover,
+      highlightColor: s.hover,
       splashColor: Colors.transparent,
       splashFactory: NoSplash.splashFactory,
-      extensions: [c],
+      extensions: [s, legacy],
       textTheme: base.textTheme.copyWith(
-        displayLarge: body(32, weight: FontWeight.w700),
-        displayMedium: body(28, weight: FontWeight.w700),
-        displaySmall: body(24, weight: FontWeight.w700),
-        headlineLarge: body(22, weight: FontWeight.w700),
-        headlineMedium: body(20, weight: FontWeight.w700),
-        headlineSmall: body(16, weight: FontWeight.w700),
-        titleLarge: body(16, weight: FontWeight.w700),
-        titleMedium: body(14, weight: FontWeight.w500),
-        titleSmall: body(13, weight: FontWeight.w500),
-        bodyLarge: body(13),
-        bodyMedium: body(13),
-        bodySmall: body(12, color: c.textDim),
-        labelLarge: body(13),
-        labelMedium: body(12),
-        labelSmall: body(11, color: c.textDim),
+        displayLarge: sleeveDisplay(32, color: s.text),
+        displayMedium: sleeveDisplay(28, color: s.text),
+        displaySmall: sleeveDisplay(24, color: s.text),
+        headlineLarge: sleeveDisplay(22, color: s.text),
+        headlineMedium: sleeveDisplay(
+          20,
+          weight: FontWeight.w700,
+          color: s.text,
+        ),
+        headlineSmall: sleeveDisplay(
+          16,
+          weight: FontWeight.w700,
+          color: s.text,
+        ),
+        titleLarge: sleeveBody(16, weight: FontWeight.w600, color: s.text),
+        titleMedium: sleeveBody(14, weight: FontWeight.w600, color: s.text),
+        titleSmall: sleeveBody(13, weight: FontWeight.w500, color: s.text),
+        bodyLarge: sleeveBody(13, color: s.text),
+        bodyMedium: sleeveBody(13, color: s.text),
+        bodySmall: sleeveBody(12, color: s.dim),
+        labelLarge: sleeveBody(13, weight: FontWeight.w500, color: s.text),
+        labelMedium: sleeveBody(12, weight: FontWeight.w500, color: s.text),
+        labelSmall: sleeveBody(11, weight: FontWeight.w500, color: s.dim),
       ),
-      dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(color: s.line, thickness: 1, space: 1),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
-          shape: const WidgetStatePropertyAll(square),
+          shape: const WidgetStatePropertyAll(pill),
           elevation: const WidgetStatePropertyAll(0),
           backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled) ? c.selection : c.accent,
+            (st) => st.contains(WidgetState.disabled) ? s.raised : s.mew,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled) ? c.textDim : c.background,
+            (st) => st.contains(WidgetState.disabled) ? s.dim : s.onMew,
           ),
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          textStyle: WidgetStatePropertyAll(
-            buttonText.value.copyWith(fontWeight: FontWeight.w700),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          ),
+          overlayColor: WidgetStatePropertyAll(s.onMew.withValues(alpha: 0.08)),
+          textStyle: buttonText,
+          padding: buttonPadding,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          shape: const WidgetStatePropertyAll(square),
-          side: WidgetStatePropertyAll(BorderSide(color: c.borderStrong)),
-          foregroundColor: WidgetStatePropertyAll(c.text),
-          overlayColor: flatOverlay,
+          shape: const WidgetStatePropertyAll(pill),
+          side: WidgetStatePropertyAll(BorderSide(color: s.line)),
+          backgroundColor: WidgetStatePropertyAll(s.hover),
+          foregroundColor: WidgetStatePropertyAll(s.text),
+          overlayColor: quietOverlay,
           textStyle: buttonText,
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          ),
+          padding: buttonPadding,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          shape: const WidgetStatePropertyAll(square),
-          foregroundColor: WidgetStatePropertyAll(c.text2),
-          overlayColor: flatOverlay,
+          shape: const WidgetStatePropertyAll(pill),
+          foregroundColor: WidgetStatePropertyAll(s.mew),
+          overlayColor: quietOverlay,
           textStyle: buttonText,
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
-          shape: const WidgetStatePropertyAll(square),
-          overlayColor: flatOverlay,
+          shape: const WidgetStatePropertyAll(CircleBorder()),
+          overlayColor: quietOverlay,
         ),
       ),
       cardTheme: CardThemeData(
-        color: c.background,
+        color: s.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(side: BorderSide(color: c.border)),
+        shape: rounded(20),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: c.surfaceRaised,
+        color: s.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shape: accentBox,
-        textStyle: body(13),
-        labelTextStyle: WidgetStatePropertyAll(body(13)),
-        menuPadding: const EdgeInsets.symmetric(vertical: 4),
+        elevation: 8,
+        shadowColor: Colors.black.withValues(alpha: 0.4),
+        shape: rounded(16, outlined: true),
+        textStyle: sleeveBody(14, color: s.text),
+        labelTextStyle: WidgetStatePropertyAll(
+          sleeveBody(14, color: s.text),
+        ),
+        menuPadding: const EdgeInsets.all(6),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(c.surfaceRaised),
+          backgroundColor: WidgetStatePropertyAll(s.surface),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          elevation: const WidgetStatePropertyAll(0),
-          shape: WidgetStatePropertyAll(accentBox),
+          elevation: const WidgetStatePropertyAll(8),
+          shadowColor: WidgetStatePropertyAll(
+            Colors.black.withValues(alpha: 0.4),
+          ),
+          shape: WidgetStatePropertyAll(rounded(16, outlined: true)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: c.background,
+        backgroundColor: s.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: accentBox,
-        titleTextStyle: body(14, weight: FontWeight.w700),
-        contentTextStyle: body(13),
+        shape: rounded(28),
+        titleTextStyle: sleeveDisplay(22, weight: FontWeight.w700, color: s.text),
+        contentTextStyle: sleeveBody(14, color: s.soft),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: c.background,
+        backgroundColor: s.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         modalElevation: 0,
-        shape: square,
+        showDragHandle: false,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: c.surfaceRaised,
-        contentTextStyle: body(13),
+        backgroundColor: s.text,
+        contentTextStyle: sleeveBody(14, weight: FontWeight.w500, color: s.ink),
+        actionTextColor: s.mew,
         elevation: 0,
         behavior: SnackBarBehavior.floating,
-        shape: accentBox,
+        shape: rounded(16),
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 500),
         decoration: BoxDecoration(
-          color: c.surfaceRaised,
-          border: Border.all(color: c.border),
+          color: s.text,
+          borderRadius: BorderRadius.circular(10),
         ),
-        textStyle: body(12),
+        textStyle: sleeveBody(12, weight: FontWeight.w500, color: s.ink),
       ),
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
-        labelStyle: body(13, color: c.textDim),
-        floatingLabelStyle: body(13, color: c.accent),
+        filled: true,
+        fillColor: s.hover,
+        labelStyle: sleeveBody(14, color: s.dim),
+        floatingLabelStyle: sleeveBody(14, color: s.mew),
+        hintStyle: sleeveBody(14, color: s.dim),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: c.borderStrong),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: s.line),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: c.borderStrong),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: s.line),
         ),
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: c.border),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: s.line.withValues(alpha: 0.5)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: c.accent),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: s.mew, width: 1.5),
         ),
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: c.accent,
-        selectionColor: c.accent.withValues(alpha: 0.3),
-        selectionHandleColor: c.accent,
+        cursorColor: s.mew,
+        selectionColor: s.mew.withValues(alpha: 0.3),
+        selectionHandleColor: s.mew,
       ),
       scrollbarTheme: ScrollbarThemeData(
-        thickness: const WidgetStatePropertyAll(4),
-        radius: Radius.zero,
-        thumbColor: WidgetStatePropertyAll(c.borderStrong),
-        crossAxisMargin: 1,
+        thickness: const WidgetStatePropertyAll(6),
+        radius: const Radius.circular(3),
+        thumbColor: WidgetStatePropertyAll(s.line),
+        crossAxisMargin: 2,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: c.accent,
-        linearTrackColor: c.borderStrong,
+        color: s.mew,
+        linearTrackColor: s.line,
         circularTrackColor: Colors.transparent,
       ),
       sliderTheme: SliderThemeData(
-        trackHeight: 3,
-        activeTrackColor: c.accent,
-        inactiveTrackColor: c.borderStrong,
-        disabledActiveTrackColor: c.borderStrong,
-        disabledInactiveTrackColor: c.borderStrong,
-        trackShape: const BoxCharTrackShape(),
-        thumbShape: SliderComponentShape.noThumb,
+        trackHeight: 4,
+        activeTrackColor: s.text,
+        inactiveTrackColor: s.line,
+        disabledActiveTrackColor: s.line,
+        disabledInactiveTrackColor: s.line,
+        thumbColor: s.text,
+        trackShape: const RoundedRectSliderTrackShape(),
+        thumbShape: const RoundSliderThumbShape(
+          enabledThumbRadius: 6,
+          elevation: 0,
+          pressedElevation: 0,
+        ),
         overlayShape: SliderComponentShape.noOverlay,
         overlayColor: Colors.transparent,
         padding: EdgeInsets.zero,
@@ -266,8 +291,10 @@ class AppTheme {
   }
 }
 
-/// The terminal palette, read by name rather than hard-coded per widget.
-/// Both themes carry one, so a widget never has to ask which mode it is in.
+/// The pre-redesign token names, kept so screens that have not been rebuilt
+/// yet still compile and pick up Sleeve colours. Each maps onto the Sleeve
+/// palette; new code reads [SleeveColors] instead, and this goes once the
+/// last screen has moved over.
 class TerminalColors extends ThemeExtension<TerminalColors> {
   /// Scaffold, panels and sidebar: one flat ground.
   final Color background;
@@ -327,53 +354,55 @@ class TerminalColors extends ThemeExtension<TerminalColors> {
     required this.albumTints,
   });
 
+  // Opaque stand-ins where the Sleeve token is translucent (hover, the
+  // playing row): the old widgets paint these as solid fills.
   static const dark = TerminalColors(
-    background: Color(0xFF0B0A0D),
-    surfaceRaised: Color(0xFF121016),
-    selection: Color(0xFF1C1A22),
-    hover: Color(0xFF17151C),
-    playingRow: Color(0xFF1E1A14),
-    border: Color(0xFF2B2833),
-    borderStrong: Color(0xFF3A3644),
-    text: Color(0xFFE7E4EC),
-    text2: Color(0xFFB9B4C4),
-    textDim: Color(0xFF8E899B),
-    textFaint: Color(0xFF5E5969),
-    accent: Color(0xFFE0A458),
-    ok: Color(0xFF9CCB86),
-    key: Color(0xFF86BFD0),
-    artPlaceholder: Color(0xFF2A2219),
+    background: Color(0xFF0F0E13), // ink
+    surfaceRaised: Color(0xFF1A1920), // surface
+    selection: Color(0xFF24222B), // raised
+    hover: Color(0xFF1C1B22), // hover over ink
+    playingRow: Color(0xFF35221F), // mewSoft over ink
+    border: Color(0xFF2A2932),
+    borderStrong: Color(0xFF34323D), // line
+    text: Color(0xFFF3F1F6),
+    text2: Color(0xFFD6D3DC), // soft
+    textDim: Color(0xFFA7A3B3), // dim
+    textFaint: Color(0xFF8A8693), // faint
+    accent: Color(0xFFFF8A5B), // mew
+    ok: Color(0xFFFF8A5B), // what is playing is marked in mew
+    key: Color(0xFFD6D3DC),
+    artPlaceholder: Color(0xFF24222B),
     albumTints: [
-      Color(0xFFD9919B),
-      Color(0xFF86BFD0),
-      Color(0xFFB39DDB),
-      Color(0xFFE0A458),
-      Color(0xFF9CCB86),
+      Color(0xFFEBCB9F),
+      Color(0xFFF2994A),
+      Color(0xFFC8E04A),
+      Color(0xFF8FD3DB),
+      Color(0xFFE3B23C),
     ],
   );
 
   static const light = TerminalColors(
-    background: Color(0xFFF7F5F0),
-    surfaceRaised: Color(0xFFEFECE5),
-    selection: Color(0xFFE6E1D6),
-    hover: Color(0xFFEEEAE2),
-    playingRow: Color(0xFFF3E6D2),
-    border: Color(0xFFD9D4CC),
-    borderStrong: Color(0xFFBDB6AA),
-    text: Color(0xFF1A1820),
-    text2: Color(0xFF3F3A48),
-    textDim: Color(0xFF6B6678),
-    textFaint: Color(0xFFA39D92),
-    accent: Color(0xFF9A5F22),
-    ok: Color(0xFF3F7A2E),
-    key: Color(0xFF1F6E85),
-    artPlaceholder: Color(0xFFE9DCC7),
+    background: Color(0xFFF7F6F9), // ink
+    surfaceRaised: Color(0xFFFFFFFF), // surface
+    selection: Color(0xFFEEECF2), // raised
+    hover: Color(0xFFEFEEF2), // hover over ink
+    playingRow: Color(0xFFF1E1DE), // mewSoft over ink
+    border: Color(0xFFDEDBE5), // line
+    borderStrong: Color(0xFFC9C5D1),
+    text: Color(0xFF17151C),
+    text2: Color(0xFF2E2B36), // soft
+    textDim: Color(0xFF5F5A6B), // dim
+    textFaint: Color(0xFF6E6979), // faint
+    accent: Color(0xFFC4481A), // mew
+    ok: Color(0xFFC4481A),
+    key: Color(0xFF2E2B36),
+    artPlaceholder: Color(0xFFEEECF2),
     albumTints: [
-      Color(0xFFA8505C),
-      Color(0xFF1F6E85),
-      Color(0xFF6B54A3),
-      Color(0xFF9A5F22),
-      Color(0xFF3F7A2E),
+      Color(0xFF1F6E7A),
+      Color(0xFFB4562A),
+      Color(0xFF5E7A1F),
+      Color(0xFF7A4A8C),
+      Color(0xFF9A6A12),
     ],
   );
 

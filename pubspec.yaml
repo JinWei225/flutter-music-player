@@ -36,6 +36,9 @@ dependencies:
   media_kit_libs_linux: ^1.2.1
   shared_preferences: ^2.5.5
   provider: ^6.1.5+1
+  # Finds an album's colours for Now Playing. Pinned by the Flutter SDK,
+  # which already depends on it for Material's dynamic colour.
+  material_color_utilities: any
   media_kit_libs_windows_audio: ^1.0.9
   audio_service: ^0.18.19
   path_provider: ^2.1.6
@@ -71,16 +74,17 @@ flutter:
   assets:
     - assets/album_placeholder.png
 
-  # JetBrains Mono 2.304 (SIL Open Font License, see assets/fonts/OFL.txt),
-  # bundled so the terminal look does not depend on what is installed.
+  # Inter and Bricolage Grotesque from github.com/google/fonts, both under
+  # the SIL Open Font License (assets/fonts/OFL-*.txt). Bundled as variable
+  # fonts: one file covers every weight, and Flutter picks the weight from
+  # each style's fontWeight (see lib/ui/sleeve.dart).
   fonts:
-    - family: JetBrainsMono
+    - family: Inter
       fonts:
-        - asset: assets/fonts/JetBrainsMono-Regular.ttf
-        - asset: assets/fonts/JetBrainsMono-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/JetBrainsMono-Bold.ttf
-          weight: 700
+        - asset: assets/fonts/Inter-Variable.ttf
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-Variable.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:
