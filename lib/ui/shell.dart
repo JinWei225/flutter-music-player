@@ -14,6 +14,7 @@ import 'breakpoints.dart';
 import 'pages/album_detail_page.dart';
 import 'pages/albums_page.dart';
 import 'pages/all_songs_page.dart';
+import 'pages/home_page.dart';
 import 'sleeve.dart';
 import 'theme.dart';
 import 'widgets/command_prompt.dart';
@@ -22,7 +23,7 @@ import 'widgets/now_playing_panel.dart';
 import 'widgets/player_bar.dart';
 import 'widgets/sleeve_widgets.dart';
 
-enum _Section { allSongs, albums }
+enum _Section { home, allSongs, albums }
 
 /// Slide-over width on medium layouts; docked width above them.
 const double _kPanelWidthMedium = 320;
@@ -36,7 +37,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  _Section _section = _Section.allSongs;
+  _Section _section = _Section.home;
   Album? _openAlbum;
 
   /// Null until the user toggles it, at which point their choice sticks.
@@ -433,6 +434,16 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildBody() {
+    if (_section == _Section.home) {
+      return HomePage(
+        onOpenAlbum: (a) => setState(() {
+          _section = _Section.albums;
+          _openAlbum = a;
+        }),
+        onShowAlbums: () => _select(_Section.albums),
+        onShowSongs: () => _select(_Section.allSongs),
+      );
+    }
     if (_section == _Section.allSongs) return const AllSongsPage();
     final album = _currentOpenAlbum();
     if (album != null) {
@@ -559,6 +570,14 @@ class _Sidebar extends StatelessWidget {
         : Icons.dark_mode_rounded;
 
     final items = [
+      _NavItem(
+        icon: Icons.home_rounded,
+        label: 'Home',
+        selected: section == _Section.home,
+        compact: compact,
+        onTap: () => onSelect(_Section.home),
+      ),
+      const SizedBox(height: 2),
       _NavItem(
         icon: Icons.music_note_rounded,
         label: 'Songs',
@@ -817,6 +836,8 @@ class _PhoneTabs extends StatelessWidget {
       padding: const EdgeInsets.all(6),
       child: Row(
         children: [
+          tab('Home', Icons.home_rounded, _Section.home),
+          const SizedBox(width: 4),
           tab('Songs', Icons.music_note_rounded, _Section.allSongs),
           const SizedBox(width: 4),
           tab('Albums', Icons.album_rounded, _Section.albums),

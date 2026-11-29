@@ -6,6 +6,7 @@ import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
 
 import 'core/library/library_model.dart';
+import 'core/library/recent_albums.dart';
 import 'core/player/audio_backend.dart';
 import 'core/player/player_model.dart';
 import 'platform/album_catalog.dart';
@@ -108,6 +109,9 @@ class MusicPlayerApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: player),
         ChangeNotifierProvider(create: (_) => ThemeController(settings)),
         ChangeNotifierProvider(create: (_) => LyricsToggle(settings)),
+        ChangeNotifierProvider(
+          create: (_) => RecentAlbums(settings, player),
+        ),
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => MaterialApp(

@@ -30,7 +30,7 @@ class AllSongsPage extends StatelessWidget {
     final list = library.isLoading
         ? const LoadingNote()
         : tracks.isEmpty
-        ? _EmptyState(source: library.source.description, error: library.error)
+        ? LibraryEmptyState(source: library.source.description, error: library.error)
         : ListView.builder(
             padding: EdgeInsets.only(
               top: 4,
@@ -262,11 +262,12 @@ class _SortControl extends StatelessWidget {
       d == SortDirection.ascending ? 'A-Z' : 'Z-A';
 }
 
-class _EmptyState extends StatelessWidget {
+/// What a page shows when the scan found nothing to list, or failed.
+class LibraryEmptyState extends StatelessWidget {
   final String source;
   final String? error;
 
-  const _EmptyState({required this.source, this.error});
+  const LibraryEmptyState({super.key, required this.source, this.error});
 
   @override
   Widget build(BuildContext context) {

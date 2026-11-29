@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:custom_music_player/core/library/library_model.dart';
+import 'package:custom_music_player/core/library/recent_albums.dart';
 import 'package:custom_music_player/core/models/album.dart';
 import 'package:custom_music_player/core/player/player_model.dart';
 import 'package:custom_music_player/platform/app_links.dart';
@@ -10,9 +11,11 @@ import 'package:custom_music_player/platform/settings_store.dart';
 import 'package:custom_music_player/ui/pages/album_detail_page.dart';
 import 'package:custom_music_player/ui/pages/albums_page.dart';
 import 'package:custom_music_player/ui/pages/all_songs_page.dart';
+import 'package:custom_music_player/ui/pages/home_page.dart';
 import 'package:custom_music_player/ui/shell.dart';
 import 'package:custom_music_player/ui/theme.dart';
 import 'package:custom_music_player/ui/widgets/album_art.dart';
+import 'package:custom_music_player/ui/widgets/album_card.dart';
 import 'package:custom_music_player/ui/widgets/command_prompt.dart';
 import 'package:custom_music_player/ui/widgets/edit_track_info_dialog.dart';
 import 'package:custom_music_player/ui/widgets/lyrics_view.dart';
@@ -63,6 +66,9 @@ void main() {
         ChangeNotifierProvider.value(value: player),
         ChangeNotifierProvider(create: (_) => ThemeController(settings)),
         ChangeNotifierProvider(create: (_) => LyricsToggle(settings)),
+        ChangeNotifierProvider(
+          create: (_) => RecentAlbums(settings, player),
+        ),
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => MaterialApp(
@@ -76,6 +82,20 @@ void main() {
     );
   }
 
+  /// Taps the sidebar or tab-bar entry for [label]: its labelled button
+  /// where it has one, the icon rail's tooltip otherwise. (Home also has a
+  /// "Songs" heading, which is not a button.)
+  Future<void> openSection(WidgetTester tester, String label) async {
+    final labelled = find.ancestor(
+      of: find.text(label),
+      matching: find.byType(InkWell),
+    );
+    await tester.tap(
+      labelled.evaluate().isNotEmpty ? labelled.first : find.byTooltip(label),
+    );
+    await tester.pumpAndSettle();
+  }
+
   /// The window must be wide enough for the sidebar + player bar layout.
   ///
   /// Scanning the music folders is real file I/O, and it has to run inside `runAsync`:
@@ -84,6 +104,7 @@ void main() {
   Future<void> pumpApp(
     WidgetTester tester, {
     Size size = const Size(1600, 1000),
+    bool home = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -116,6 +137,8 @@ void main() {
 
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
+    // The app opens on Home; most tests are about the song list.
+    if (!home) await openSection(tester, 'Songs');
   }
 
   testWidgets('All Songs lists every track with real tags', (tester) async {
@@ -406,6 +429,73 @@ void main() {
 
     expect(find.text('33%'), findsOneWidget);
     expect(settings.volume, closeTo(0.33, 1e-9));
+  });
+
+  group('Home', () {
+    testWidgets('is where the app opens, with the library at a glance', (
+      tester,
+    ) async {
+      await pumpApp(tester, home: true);
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(
+        find.text(HomePage.greeting(DateTime.now())),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('17 songs · 3 albums · '),
+        findsOneWidget,
+      );
+      // Nothing played yet, so the shelf offers the albums themselves.
+      expect(find.text('Your albums'), findsOneWidget);
+      expect(find.text('Jump back in'), findsNothing);
+      expect(find.text('AIR - EP'), findsWidgets);
+
+      await tester.tap(find.text('See all 17'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AllSongsPage), findsOneWidget);
+    });
+
+    testWidgets('Shuffle everything shuffles the whole library', (
+      tester,
+    ) async {
+      await pumpApp(tester, home: true);
+
+      await tester.tap(find.text('Shuffle everything'));
+      await tester.pumpAndSettle();
+
+      expect(player.shuffle, isTrue);
+      expect(player.queueInPlayOrder.length, 17);
+    });
+
+    testWidgets('an album that plays comes first in Jump back in', (
+      tester,
+    ) async {
+      await pumpApp(tester, home: true);
+
+      await tester.tap(find.text('NA').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlbumDetailPage), findsOneWidget);
+      await tester.tap(find.text('Play all'));
+      await tester.pumpAndSettle();
+
+      await openSection(tester, 'Home');
+      expect(find.text('Jump back in'), findsOneWidget);
+      final first = tester.widget<AlbumCard>(find.byType(AlbumCard).first);
+      expect(first.album.name, 'NA');
+      expect(settings.recentAlbums.first, first.album.key);
+    });
+
+    testWidgets('fits a phone without overflowing', (tester) async {
+      await pumpApp(tester, size: const Size(400, 860), home: true);
+
+      expect(find.byType(HomePage), findsOneWidget);
+      // The phone's pair of buttons, with the shorter label.
+      expect(find.text('Shuffle'), findsOneWidget);
+      expect(find.text('Play all'), findsOneWidget);
+      expect(find.byType(AlbumCard), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Play Next', () {
@@ -860,7 +950,7 @@ void main() {
     testWidgets('is focused on launch and plays an album on Enter', (
       tester,
     ) async {
-      await pumpApp(tester);
+      await pumpApp(tester, home: true);
       expect(promptFocused(tester), isTrue);
 
       await tester.enterText(prompt(), 'kill my doubt');

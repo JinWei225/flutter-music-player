@@ -7,6 +7,7 @@ class SettingsStore {
   static const _volumeKey = 'player.volume';
   static const _darkModeKey = 'ui.darkMode';
   static const _showLyricsKey = 'ui.showLyrics';
+  static const _recentAlbumsKey = 'library.recentAlbums';
 
   final SharedPreferences _prefs;
 
@@ -34,6 +35,13 @@ class SettingsStore {
 
   Future<void> setShowLyrics(bool value) =>
       _prefs.setBool(_showLyricsKey, value);
+
+  /// Album keys, most recently played first, for Home's "Jump back in".
+  List<String> get recentAlbums =>
+      _prefs.getStringList(_recentAlbumsKey) ?? const [];
+
+  Future<void> setRecentAlbums(List<String> keys) =>
+      _prefs.setStringList(_recentAlbumsKey, keys);
 
   // Repeat mode is deliberately NOT persisted: the app always starts on
   // repeat-list, per the app's default-playback behaviour.
