@@ -24,6 +24,7 @@ import 'package:custom_music_player/ui/widgets/lyrics_view.dart';
 import 'package:custom_music_player/ui/widgets/mini_player.dart';
 import 'package:custom_music_player/ui/widgets/now_playing_panel.dart';
 import 'package:custom_music_player/ui/widgets/now_playing_sheet.dart';
+import 'package:custom_music_player/ui/widgets/now_playing_view.dart';
 import 'package:custom_music_player/ui/widgets/player/queue_list.dart';
 import 'package:custom_music_player/ui/widgets/player_bar.dart';
 import 'package:custom_music_player/ui/widgets/track_row.dart';
@@ -503,6 +504,38 @@ void main() {
       expect(find.byType(AlbumCard), findsWidgets);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('the full-window player opens from the bar and closes on Esc', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('ABCD').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PlayerBar),
+        matching: find.byTooltip('Full-window player'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NowPlayingView), findsOneWidget);
+    Finder inView(Finder f) =>
+        find.descendant(of: find.byType(NowPlayingView), matching: f);
+    expect(inView(find.text('ABCD')), findsWidgets);
+    expect(inView(find.byType(QueueList)), findsOneWidget);
+    expect(inView(find.byTooltip('Next')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Space still pauses while it is up.
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(player.isPlaying, isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(NowPlayingView), findsNothing);
   });
 
   group('Artists', () {

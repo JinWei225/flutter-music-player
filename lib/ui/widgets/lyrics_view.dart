@@ -116,7 +116,11 @@ class UpNextTabs extends StatelessWidget {
 class LyricsView extends StatefulWidget {
   final Track track;
 
-  const LyricsView({super.key, required this.track});
+  /// Size of each line: modest in the docked panel, large across the
+  /// full-window player.
+  final double lineSize;
+
+  const LyricsView({super.key, required this.track, this.lineSize = 20});
 
   @override
   State<LyricsView> createState() => _LyricsViewState();
@@ -292,6 +296,7 @@ class _LyricsViewState extends State<LyricsView> {
               _Line(
                 key: i < _lineKeys.length ? _lineKeys[i] : null,
                 text: lyrics.lines[i].text,
+                size: widget.lineSize,
                 color: !synced || i == _current
                     ? s.text
                     : s.text.withValues(alpha: i < _current ? 0.42 : 0.64),
@@ -322,17 +327,25 @@ class _Line extends StatelessWidget {
   final Color color;
   final VoidCallback? onTap;
 
-  const _Line({super.key, required this.text, required this.color, this.onTap});
+  final double size;
+
+  const _Line({
+    super.key,
+    required this.text,
+    required this.color,
+    required this.size,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final line = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: size * 0.3),
       child: Text(
         // A gap between verses in timed lyrics; a stanza break in plain.
         text.isEmpty ? (onTap == null ? '' : '…') : text,
         style: sleeveDisplay(
-          20,
+          size,
           weight: FontWeight.w700,
           color: color,
           height: 1.25,

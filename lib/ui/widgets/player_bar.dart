@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import 'album_art.dart';
+import 'now_playing_view.dart';
 import 'player/seek_bar.dart';
 import 'player/transport_buttons.dart';
 import 'player/volume_control.dart';
@@ -13,8 +14,8 @@ import 'player/volume_control.dart';
 const double _kRoomyBarWidth = 860;
 
 /// The floating glass bar along the bottom of the window: the song on the
-/// left, the transport and position line in the middle, volume and the Now
-/// Playing toggle on the right.
+/// left, the transport and position line in the middle, volume, the Now
+/// Playing toggle and the full-window player on the right.
 class PlayerBar extends StatelessWidget {
   final bool nowPlayingOpen;
   final VoidCallback onToggleNowPlaying;
@@ -128,6 +129,18 @@ class PlayerBar extends StatelessWidget {
                     _NowPlayingToggle(
                       open: nowPlayingOpen,
                       onPressed: onToggleNowPlaying,
+                    ),
+                    const SizedBox(width: 6),
+                    RoundIconButton(
+                      tooltip: 'Full-window player',
+                      icon: Icons.open_in_full_rounded,
+                      size: 44,
+                      iconSize: 20,
+                      color: track == null ? s.faint : s.text,
+                      background: s.hover,
+                      onPressed: track == null
+                          ? null
+                          : () => NowPlayingView.show(context),
                     ),
                   ],
                 ),

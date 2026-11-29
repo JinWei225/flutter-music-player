@@ -7,6 +7,7 @@ import '../sleeve.dart';
 import 'album_art.dart';
 import 'album_theme.dart';
 import 'lyrics_view.dart';
+import 'now_playing_view.dart';
 import 'player/queue_list.dart';
 import 'player/transport_buttons.dart';
 
@@ -62,6 +63,18 @@ class NowPlayingPanel extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (track != null) ...[
+                        RoundIconButton(
+                          tooltip: 'Full-window player',
+                          icon: Icons.open_in_full_rounded,
+                          size: 36,
+                          iconSize: 18,
+                          color: s.text,
+                          background: s.hover,
+                          onPressed: () => NowPlayingView.show(context),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       RoundIconButton(
                         tooltip: 'Hide Now Playing',
                         icon: Icons.close_rounded,
