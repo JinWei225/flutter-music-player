@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -730,14 +729,13 @@ class _LibraryFolders extends StatelessWidget {
 
   const _LibraryFolders({required this.source});
 
-  /// A folder as people write it: the home directory as `~`.
-  static String _short(String path) {
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
-    if (home != null && home.isNotEmpty && path.startsWith(home)) {
-      return '~${path.substring(home.length)}';
-    }
-    return path;
-  }
+  /// A folder as people write it, with the user's home folder as `~`. The
+  /// home folder is matched by shape rather than read from the environment:
+  /// a sandboxed Mac app's HOME is its container, not the user's folder.
+  static String _short(String path) => path.replaceFirst(
+    RegExp(r'^(/Users/[^/]+|/home/[^/]+|[A-Za-z]:\\Users\\[^\\]+)'),
+    '~',
+  );
 
   @override
   Widget build(BuildContext context) {

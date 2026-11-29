@@ -101,7 +101,7 @@ class NowPlayingView extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               if (track != null) _Backdrop(track: track),
-              ColoredBox(color: Colors.black.withValues(alpha: 0.28)),
+              ColoredBox(color: Colors.black.withValues(alpha: 0.34)),
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(32, 16, 32, 28),
@@ -134,7 +134,9 @@ class NowPlayingView extends StatelessWidget {
   }
 }
 
-/// The cover, blurred into a glow of its own colours.
+/// The cover, blurred into a glow of its own colours and held to just over
+/// half its brightness, so a pale cover cannot wash out the white text and
+/// light accent laid over it.
 class _Backdrop extends StatelessWidget {
   final Track track;
 
@@ -149,21 +151,29 @@ class _Backdrop extends StatelessWidget {
         if (bytes == null) return const SizedBox.expand();
         return Opacity(
           opacity: 0.7,
-          child: ClipRect(
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: 90,
-                sigmaY: 90,
-                tileMode: TileMode.mirror,
-              ),
-              child: Image.memory(
-                bytes,
-                fit: BoxFit.cover,
-                cacheWidth: 96,
-                gaplessPlayback: true,
-                width: double.infinity,
-                height: double.infinity,
-                errorBuilder: (_, _, _) => const SizedBox.expand(),
+          child: ColorFiltered(
+            colorFilter: const ColorFilter.matrix(<double>[
+              0.55, 0, 0, 0, 0, //
+              0, 0.55, 0, 0, 0, //
+              0, 0, 0.55, 0, 0, //
+              0, 0, 0, 1, 0, //
+            ]),
+            child: ClipRect(
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 90,
+                  sigmaY: 90,
+                  tileMode: TileMode.mirror,
+                ),
+                child: Image.memory(
+                  bytes,
+                  fit: BoxFit.cover,
+                  cacheWidth: 96,
+                  gaplessPlayback: true,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (_, _, _) => const SizedBox.expand(),
+                ),
               ),
             ),
           ),

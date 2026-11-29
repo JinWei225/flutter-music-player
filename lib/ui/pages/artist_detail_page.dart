@@ -112,7 +112,11 @@ class ArtistDetailPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SectionHeader(title: 'Albums'),
-                AlbumStrip(albums: artist.albums, onOpen: onOpenAlbum),
+                AlbumStrip(
+                  albums: artist.albums,
+                  onOpen: onOpenAlbum,
+                  showArtist: false,
+                ),
                 const SizedBox(height: 16),
                 const SectionHeader(title: 'Songs'),
                 songs,
@@ -184,6 +188,7 @@ class ArtistDetailPage extends StatelessWidget {
                 album: artist.albums[i],
                 index: i,
                 onOpen: onOpenAlbum,
+                showArtist: false,
               ),
             );
           },

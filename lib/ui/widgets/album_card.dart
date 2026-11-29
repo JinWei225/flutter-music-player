@@ -27,6 +27,10 @@ class AlbumCard extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback? onPlay;
 
+  /// The artist under the name; false on an artist's own page, where the
+  /// release year says more.
+  final bool showArtist;
+
   const AlbumCard({
     super.key,
     required this.album,
@@ -34,6 +38,7 @@ class AlbumCard extends StatefulWidget {
     required this.playing,
     required this.onTap,
     this.onPlay,
+    this.showArtist = true,
   });
 
   @override
@@ -112,7 +117,7 @@ class _AlbumCardState extends State<AlbumCard> {
                 style: sleeveBody(15, weight: FontWeight.w600, color: s.text),
               ),
               Text(
-                album.artist,
+                widget.showArtist ? album.artist : (album.year ?? ''),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: sleeveBody(13, color: s.dim),
@@ -174,12 +179,14 @@ class PlayableAlbumCard extends StatelessWidget {
   /// Its place in the list it sits in, which picks its placeholder tint.
   final int index;
   final ValueChanged<Album> onOpen;
+  final bool showArtist;
 
   const PlayableAlbumCard({
     super.key,
     required this.album,
     required this.index,
     required this.onOpen,
+    this.showArtist = true,
   });
 
   @override
@@ -191,6 +198,7 @@ class PlayableAlbumCard extends StatelessWidget {
       tint: s.placeholderTints[index % s.placeholderTints.length],
       playing: current != null && album.tracks.contains(current),
       onTap: () => onOpen(album),
+      showArtist: showArtist,
       onPlay: () =>
           context.read<PlayerModel>().playTracks(album.tracks, shuffle: false),
     );
@@ -202,12 +210,14 @@ class AlbumStrip extends StatelessWidget {
   final List<Album> albums;
   final ValueChanged<Album> onOpen;
   final double cardWidth;
+  final bool showArtist;
 
   const AlbumStrip({
     super.key,
     required this.albums,
     required this.onOpen,
     this.cardWidth = 160,
+    this.showArtist = true,
   });
 
   @override
@@ -220,7 +230,12 @@ class AlbumStrip extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 4),
         itemBuilder: (context, i) => SizedBox(
           width: cardWidth,
-          child: PlayableAlbumCard(album: albums[i], index: i, onOpen: onOpen),
+          child: PlayableAlbumCard(
+            album: albums[i],
+            index: i,
+            onOpen: onOpen,
+            showArtist: showArtist,
+          ),
         ),
       ),
     );
