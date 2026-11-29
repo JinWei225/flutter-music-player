@@ -6,6 +6,7 @@ import 'package:custom_music_player/core/library/recent_albums.dart';
 import 'package:custom_music_player/core/models/album.dart';
 import 'package:custom_music_player/core/player/player_model.dart';
 import 'package:custom_music_player/platform/app_links.dart';
+import 'package:custom_music_player/platform/library_folders.dart';
 import 'package:custom_music_player/platform/lrclib_client.dart';
 import 'package:custom_music_player/platform/lyrics_store.dart';
 import 'package:custom_music_player/platform/settings_store.dart';
@@ -59,6 +60,9 @@ void main() {
   late SettingsStore settings;
   late FakeLrclib lrclib;
 
+  /// What the folder picker hands back in a test; null is a cancelled pick.
+  String? pickedFolder;
+
   /// What the Edit Info sheet asked to write, instead of touching the
   /// real files in the music folder.
   final written = <(File, TagEdit)>[];
@@ -68,6 +72,14 @@ void main() {
       providers: [
         ChangeNotifierProvider.value(value: library),
         ChangeNotifierProvider.value(value: player),
+        ChangeNotifierProvider(
+          create: (_) => LibraryFolders(
+            settings,
+            source,
+            library,
+            pick: () async => pickedFolder,
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => ThemeController(settings)),
         ChangeNotifierProvider(create: (_) => LyricsToggle(settings)),
         ChangeNotifierProvider(
@@ -588,6 +600,39 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingView), findsNothing);
+  });
+
+  testWidgets('a folder added from the sidebar joins the library', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(library.trackCount, 17);
+
+    // A folder outside the fixture library holding one more song.
+    final extra = await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('extra');
+      final song = source.defaults.single
+          .listSync(recursive: true)
+          .whereType<File>()
+          .firstWhere((f) => f.path.endsWith('.m4a'));
+      await song.copy('${dir.path}/Bonus.m4a');
+      return dir;
+    });
+    addTearDown(() => extra!.delete(recursive: true));
+    pickedFolder = extra!.path;
+
+    final folders = tester
+        .element(find.byType(AppShell))
+        .read<LibraryFolders>();
+    await tester.runAsync(folders.add);
+    await tester.pumpAndSettle();
+    expect(library.trackCount, 18);
+    expect(find.byTooltip('Remove from library'), findsOneWidget);
+
+    await tester.runAsync(() => folders.remove(extra.path));
+    await tester.pumpAndSettle();
+    expect(library.trackCount, 17);
+    expect(find.byTooltip('Remove from library'), findsNothing);
   });
 
   group('Artists', () {

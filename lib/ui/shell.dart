@@ -12,6 +12,7 @@ import '../core/models/album.dart';
 import '../core/models/artist.dart';
 import '../core/player/player_model.dart';
 import '../platform/app_links.dart';
+import '../platform/library_folders.dart';
 import 'breakpoints.dart';
 import 'pages/album_detail_page.dart';
 import 'pages/albums_page.dart';
@@ -698,7 +699,7 @@ class _Sidebar extends StatelessWidget {
             ...items,
             if (!compact) ...[
               const SizedBox(height: 22),
-              _LibraryFolders(source: library.source.description),
+              const _LibraryFolders(),
             ],
             const Spacer(),
             if (compact)
@@ -722,12 +723,11 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-/// Where the library is read from, under the sidebar's sections.
+/// Where the library is read from, under the sidebar's sections: the
+/// default folders, any the user added (each with a remove button), and
+/// Add folder.
 class _LibraryFolders extends StatelessWidget {
-  /// The source's own description: one folder per line, joined by "and".
-  final String source;
-
-  const _LibraryFolders({required this.source});
+  const _LibraryFolders();
 
   /// A folder as people write it, with the user's home folder as `~`. The
   /// home folder is matched by shape rather than read from the environment:
@@ -737,41 +737,82 @@ class _LibraryFolders extends StatelessWidget {
     '~',
   );
 
+  Future<void> _add(BuildContext context, LibraryFolders folders) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final result = await folders.add();
+    final message = switch (result) {
+      AddFolderResult.alreadyIncluded =>
+        'That folder is already in your library',
+      AddFolderResult.failed => "Couldn't add that folder",
+      AddFolderResult.added || AddFolderResult.cancelled => null,
+    };
+    if (message != null) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = SleeveColors.of(context);
-    final folders = source
-        .split('\n')
-        .map((l) => l.replaceFirst(RegExp(r'^and '), '').trim())
-        .where((l) => l.isNotEmpty);
+    final folders = context.watch<LibraryFolders>();
+    if (!folders.supported) return const SizedBox.shrink();
+
+    Widget folder(String path, {VoidCallback? onRemove}) => Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(
+        children: [
+          Icon(Icons.folder_rounded, size: 18, color: s.dim),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Tooltip(
+              message: path,
+              child: Text(
+                _short(path),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: sleeveBody(14, color: s.soft),
+              ),
+            ),
+          ),
+          if (onRemove != null)
+            IconButton(
+              tooltip: 'Remove from library',
+              onPressed: onRemove,
+              icon: Icon(Icons.close_rounded, size: 16, color: s.dim),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              padding: EdgeInsets.zero,
+            )
+          else
+            const SizedBox(height: 32),
+        ],
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('FOLDERS', style: sectionLabelStyle(context)),
-          const SizedBox(height: 8),
-          for (final f in folders)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  Icon(Icons.folder_rounded, size: 18, color: s.dim),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Tooltip(
-                      message: f,
-                      child: Text(
-                        _short(f),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: sleeveBody(14, color: s.soft),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(height: 6),
+          for (final f in folders.defaults) folder(f),
+          for (final f in folders.added)
+            folder(f, onRemove: () => folders.remove(f)),
+          TextButton.icon(
+            onPressed: () => _add(context, folders),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 36),
+              foregroundColor: s.dim,
             ),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(
+              'Add folder',
+              style: sleeveBody(14, weight: FontWeight.w500, color: s.dim),
+            ),
+          ),
         ],
       ),
     );

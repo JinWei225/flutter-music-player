@@ -176,3 +176,69 @@ enum CatalogLocation {
     }
   }
 }
+
+/// Keeps the folders the user adds to the library readable across launches.
+/// A sandboxed app may read a folder the user picked only for as long as it
+/// runs, unless it keeps a security-scoped bookmark to it and opens that
+/// bookmark again at the next launch. Dart asks for a bookmark right after
+/// the user picks a folder ("bookmark"), and opens each saved one before the
+/// first library scan ("open"). Access is held until the app quits.
+enum FolderAccess {
+  static func attach(to messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.jinwei.custom_music_player/folders",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "bookmark":
+        guard let path = call.arguments as? String else {
+          result(FlutterError(code: "args", message: "expected a path", details: nil))
+          return
+        }
+        do {
+          let data = try URL(fileURLWithPath: path, isDirectory: true).bookmarkData(
+            options: .withSecurityScope,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+          )
+          result(data.base64EncodedString())
+        } catch {
+          result(FlutterError(code: "bookmark", message: error.localizedDescription, details: nil))
+        }
+      case "open":
+        guard let encoded = call.arguments as? String,
+              let data = Data(base64Encoded: encoded) else {
+          result(FlutterError(code: "args", message: "expected a bookmark", details: nil))
+          return
+        }
+        do {
+          var stale = false
+          let url = try URL(
+            resolvingBookmarkData: data,
+            options: .withSecurityScope,
+            relativeTo: nil,
+            bookmarkDataIsStale: &stale
+          )
+          _ = url.startAccessingSecurityScopedResource()
+          var answer = ["path": url.path]
+          // A folder that moved or was renamed still resolves, but its
+          // bookmark wants renewing while access is open.
+          if stale,
+             let fresh = try? url.bookmarkData(
+               options: .withSecurityScope,
+               includingResourceValuesForKeys: nil,
+               relativeTo: nil
+             ) {
+            answer["bookmark"] = fresh.base64EncodedString()
+          }
+          result(answer)
+        } catch {
+          result(FlutterError(code: "open", message: error.localizedDescription, details: nil))
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+}

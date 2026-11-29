@@ -70,14 +70,22 @@ class MusicFolders {
 
 /// Recursively scans one or more directories for supported audio files.
 class DirectoryLibrarySource implements LibrarySource {
-  final List<Directory> roots;
+  /// The folders scanned whatever the user does: the platform's music
+  /// folders, or the one a test or `MEWSIC_MUSIC_DIR` names.
+  final List<Directory> defaults;
+
+  /// Folders the user added from the sidebar, scanned after [defaults].
+  List<Directory> added = const [];
 
   /// Depth cap so a stray symlink loop cannot walk forever.
   static const _maxDepth = 8;
 
-  DirectoryLibrarySource(Directory root) : roots = [root];
+  DirectoryLibrarySource(Directory root) : defaults = [root];
 
-  DirectoryLibrarySource.roots(this.roots);
+  DirectoryLibrarySource.roots(this.defaults);
+
+  /// Everything the next scan walks.
+  List<Directory> get roots => [...defaults, ...added];
 
   /// The platform's default music folders.
   factory DirectoryLibrarySource.defaultLocation() =>

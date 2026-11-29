@@ -49,6 +49,7 @@ dependencies:
     git:
       url: https://github.com/JinWei225/mewsic-tagfix.git
       ref: v1.1.0
+  file_selector: ^1.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

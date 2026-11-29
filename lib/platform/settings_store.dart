@@ -9,6 +9,7 @@ class SettingsStore {
   static const _themeModeKey = 'ui.themeMode';
   static const _showLyricsKey = 'ui.showLyrics';
   static const _recentAlbumsKey = 'library.recentAlbums';
+  static const _addedFoldersKey = 'library.addedFolders';
 
   final SharedPreferences _prefs;
 
@@ -52,6 +53,15 @@ class SettingsStore {
 
   Future<void> setRecentAlbums(List<String> keys) =>
       _prefs.setStringList(_recentAlbumsKey, keys);
+
+  /// Folders added to the library from the sidebar, each a JSON object with
+  /// its `path` and, on macOS, the `bookmark` that reopens it after a
+  /// restart.
+  List<String> get addedFolders =>
+      _prefs.getStringList(_addedFoldersKey) ?? const [];
+
+  Future<void> setAddedFolders(List<String> folders) =>
+      _prefs.setStringList(_addedFoldersKey, folders);
 
   // Repeat mode is deliberately NOT persisted: the app always starts on
   // repeat-list, per the app's default-playback behaviour.

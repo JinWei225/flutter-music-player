@@ -9,6 +9,13 @@
 	     Edit Info sheet can save corrected tags back into the files. -->
 	<key>com.apple.security.assets.music.read-write</key>
 	<true/>
+	<!-- Folders added from the sidebar: the system's folder picker grants
+	     access to what the user chooses, and an app-scoped bookmark keeps
+	     that access across launches. Read-write for Edit Info, as above. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
 	<!-- Outgoing connections, for looking lyrics up on lrclib.net. -->
 	<key>com.apple.security.network.client</key>
 	<true/>

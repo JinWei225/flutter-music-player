@@ -11,6 +11,7 @@ import 'core/player/audio_backend.dart';
 import 'core/player/player_model.dart';
 import 'platform/album_catalog.dart';
 import 'platform/app_links.dart';
+import 'platform/library_folders.dart';
 import 'platform/library_source.dart';
 import 'platform/media_session.dart';
 import 'platform/media_store_library_source.dart';
@@ -69,10 +70,20 @@ Future<void> main() async {
   );
   mediaSession?.bind(player);
 
+  // Folders added from the sidebar are reopened before the first scan, so
+  // it already includes them.
+  final folders = LibraryFolders(
+    settings,
+    source is DirectoryLibrarySource ? source : null,
+    library,
+  );
+  await folders.restore();
+
   runApp(MusicPlayerApp(
     settings: settings,
     library: library,
     player: player,
+    folders: folders,
   ));
 
   // Scan after the first frame so the window appears immediately.
@@ -94,12 +105,14 @@ class MusicPlayerApp extends StatelessWidget {
   final SettingsStore settings;
   final LibraryModel library;
   final PlayerModel player;
+  final LibraryFolders folders;
 
   const MusicPlayerApp({
     super.key,
     required this.settings,
     required this.library,
     required this.player,
+    required this.folders,
   });
 
   @override
@@ -108,6 +121,7 @@ class MusicPlayerApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider.value(value: library),
         ChangeNotifierProvider.value(value: player),
+        ChangeNotifierProvider.value(value: folders),
         ChangeNotifierProvider(create: (_) => ThemeController(settings)),
         ChangeNotifierProvider(create: (_) => LyricsToggle(settings)),
         ChangeNotifierProvider(
