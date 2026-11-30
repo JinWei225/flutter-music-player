@@ -24,6 +24,7 @@ import 'sleeve.dart';
 import 'theme.dart';
 import 'widgets/command_prompt.dart';
 import 'widgets/library_navigation.dart';
+import 'widgets/manage_folders_dialog.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/now_playing_panel.dart';
 import 'widgets/player_bar.dart';
@@ -50,9 +51,12 @@ class _AppShellState extends State<AppShell> {
   /// the library, so the [Artist] object itself would go stale.
   String? _openArtist;
 
-  /// Null until the user toggles it, at which point their choice sticks.
-  /// Until then the panel follows [_nowPlayingOpen]'s default.
-  bool? _nowPlayingChoice;
+  /// Null until the user toggles the right sidebar, at which point their
+  /// choice sticks. Until then the panel follows [_sidePanelOpen]'s default.
+  bool? _sidePanelChoice;
+
+  /// Which view the right sidebar shows when open.
+  SidePanelMode _sidePanelMode = SidePanelMode.queue;
 
   /// Holds focus for the app so the Space shortcut works without the user
   /// having to click anything first.
@@ -274,19 +278,25 @@ class _AppShellState extends State<AppShell> {
 
   /// Open by default only where it does not crowd the library, and only once
   /// there is something to show.
-  bool _nowPlayingOpen(double width, PlayerModel player) =>
-      _nowPlayingChoice ?? (width >= kExpandedBreakpoint && player.hasTrack);
+  bool _sidePanelOpen(double width, PlayerModel player) =>
+      _sidePanelChoice ?? (width >= kExpandedBreakpoint && player.hasTrack);
 
-  void _toggleNowPlaying(double width) {
+  void _toggleSidePanel(double width, SidePanelMode mode) {
     final player = context.read<PlayerModel>();
+    final open = _sidePanelOpen(width, player);
     setState(() {
-      _nowPlayingChoice = !_nowPlayingOpen(width, player);
+      if (open && _sidePanelMode == mode) {
+        _sidePanelChoice = false;
+      } else {
+        _sidePanelMode = mode;
+        _sidePanelChoice = true;
+      }
     });
     _focusNode.requestFocus();
   }
 
-  void _closeNowPlaying() {
-    setState(() => _nowPlayingChoice = false);
+  void _closeSidePanel() {
+    setState(() => _sidePanelChoice = false);
     _focusNode.requestFocus();
   }
 
@@ -364,7 +374,8 @@ class _AppShellState extends State<AppShell> {
   Widget _buildWide(BuildContext context, double width) {
     final player = context.watch<PlayerModel>();
     final medium = width < kMediumBreakpoint;
-    final open = _nowPlayingOpen(width, player);
+    final open = _sidePanelOpen(width, player);
+    final activePanel = open ? _sidePanelMode : null;
     if (!_promptFocusedOnLaunch) {
       _promptFocusedOnLaunch = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -404,7 +415,11 @@ class _AppShellState extends State<AppShell> {
         Expanded(child: main),
         if (!medium && open) ...[
           const SizedBox(width: gap),
-          NowPlayingPanel(width: _kPanelWidthWide, onClose: _closeNowPlaying),
+          NowPlayingPanel(
+            width: _kPanelWidthWide,
+            mode: _sidePanelMode,
+            onClose: _closeSidePanel,
+          ),
         ],
       ],
     );
@@ -422,10 +437,11 @@ class _AppShellState extends State<AppShell> {
                   child: medium
                       ? _SlideOver(
                           open: open,
-                          onDismiss: _closeNowPlaying,
+                          onDismiss: _closeSidePanel,
                           panel: NowPlayingPanel(
                             width: _kPanelWidthMedium,
-                            onClose: _closeNowPlaying,
+                            mode: _sidePanelMode,
+                            onClose: _closeSidePanel,
                           ),
                           child: panels,
                         )
@@ -433,8 +449,11 @@ class _AppShellState extends State<AppShell> {
                 ),
                 const SizedBox(height: gap),
                 PlayerBar(
-                  nowPlayingOpen: open,
-                  onToggleNowPlaying: () => _toggleNowPlaying(width),
+                  activePanel: activePanel,
+                  onToggleQueue: () =>
+                      _toggleSidePanel(width, SidePanelMode.queue),
+                  onToggleLyrics: () =>
+                      _toggleSidePanel(width, SidePanelMode.lyrics),
                 ),
               ],
             ),
@@ -685,12 +704,24 @@ class _Sidebar extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             ...items,
-            if (!compact) ...[
+            if (!compact && context.watch<LibraryFolders>().supported) ...[
               const SizedBox(height: 22),
-              const _LibraryFolders(),
-            ],
-            const Spacer(),
-            if (compact)
+              const Expanded(child: _LibraryFolders()),
+              const SizedBox(height: 12),
+            ] else
+              const Spacer(),
+            if (compact) ...[
+              if (context.watch<LibraryFolders>().supported) ...[
+                Center(
+                  child: IconButton(
+                    onPressed: () => ManageFoldersDialog.show(context),
+                    icon: const Icon(Icons.folder_rounded, size: 20),
+                    tooltip: 'Manage folders',
+                    color: s.dim,
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
               Center(
                 child: IconButton(
                   onPressed: themeController.cycle,
@@ -698,8 +729,8 @@ class _Sidebar extends StatelessWidget {
                   tooltip: 'Theme: ${ThemeController.label(mode)}',
                   color: s.dim,
                 ),
-              )
-            else
+              ),
+            ] else
               _ThemeSwitch(
                 mode: mode,
                 onChanged: themeController.setMode,
@@ -711,19 +742,11 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-/// Where the library is read from, under the sidebar's sections: the
-/// default folders, any the user added (each with a remove button), and
-/// Add folder.
+/// Where the library is read from, under the sidebar's sections: a scrollable
+/// list of active/muted folders (clicking any opens Manage Folders), quick
+/// rescan and manage actions, and Add folder.
 class _LibraryFolders extends StatelessWidget {
   const _LibraryFolders();
-
-  /// A folder as people write it, with the user's home folder as `~`. The
-  /// home folder is matched by shape rather than read from the environment:
-  /// a sandboxed Mac app's HOME is its container, not the user's folder.
-  static String _short(String path) => path.replaceFirst(
-    RegExp(r'^(/Users/[^/]+|/home/[^/]+|[A-Za-z]:\\Users\\[^\\]+)'),
-    '~',
-  );
 
   Future<void> _add(BuildContext context, LibraryFolders folders) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -746,59 +769,120 @@ class _LibraryFolders extends StatelessWidget {
     final s = SleeveColors.of(context);
     final folders = context.watch<LibraryFolders>();
     if (!folders.supported) return const SizedBox.shrink();
+    final entries = folders.entries;
 
-    Widget folder(String path, {VoidCallback? onRemove}) => Padding(
+    Widget folderRow(LibraryFolderEntry entry) => Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: Row(
-        children: [
-          Icon(Icons.folder_rounded, size: 18, color: s.dim),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Tooltip(
-              message: path,
-              child: Text(
-                _short(path),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: sleeveBody(14, color: s.soft),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => ManageFoldersDialog.show(context),
+          child: Row(
+            children: [
+              const SizedBox(width: 4),
+              Icon(
+                entry.enabled
+                    ? Icons.folder_rounded
+                    : Icons.folder_off_rounded,
+                size: 18,
+                color: entry.enabled ? s.dim : s.faint,
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Tooltip(
+                  message: entry.enabled
+                      ? entry.path
+                      : '${entry.path} (muted)',
+                  child: Text(
+                    LibraryFolders.shortPath(entry.path),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sleeveBody(
+                      13,
+                      color: entry.enabled ? s.soft : s.faint,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove from library',
+                onPressed: () => folders.remove(entry.path),
+                icon: Icon(Icons.close_rounded, size: 15, color: s.dim),
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                padding: EdgeInsets.zero,
+              ),
+            ],
           ),
-          if (onRemove != null)
-            IconButton(
-              tooltip: 'Remove from library',
-              onPressed: onRemove,
-              icon: Icon(Icons.close_rounded, size: 16, color: s.dim),
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              padding: EdgeInsets.zero,
-            )
-          else
-            const SizedBox(height: 32),
-        ],
+        ),
       ),
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('FOLDERS', style: sectionLabelStyle(context)),
-          const SizedBox(height: 6),
-          for (final f in folders.defaults) folder(f),
-          for (final f in folders.added)
-            folder(f, onRemove: () => folders.remove(f)),
-          TextButton.icon(
-            onPressed: () => _add(context, folders),
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(0, 36),
-              foregroundColor: s.dim,
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('FOLDERS', style: sectionLabelStyle(context)),
+                ),
+                IconButton(
+                  tooltip: 'Rescan library',
+                  onPressed: folders.rescan,
+                  icon: Icon(Icons.refresh_rounded, size: 16, color: s.dim),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+                IconButton(
+                  tooltip: 'Manage folders',
+                  onPressed: () => ManageFoldersDialog.show(context),
+                  icon: Icon(Icons.tune_rounded, size: 16, color: s.dim),
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+              ],
             ),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: Text(
-              'Add folder',
-              style: sleeveBody(14, weight: FontWeight.w500, color: s.dim),
+          ),
+          const SizedBox(height: 4),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final entry in entries) folderRow(entry),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: TextButton.icon(
+                      onPressed: () => _add(context, folders),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 34),
+                        foregroundColor: s.dim,
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        'Add folder',
+                        style: sleeveBody(
+                          13,
+                          weight: FontWeight.w500,
+                          color: s.dim,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

@@ -23,13 +23,17 @@ import 'package:custom_music_player/ui/widgets/album_card.dart';
 import 'package:custom_music_player/ui/widgets/command_prompt.dart';
 import 'package:custom_music_player/ui/widgets/edit_track_info_dialog.dart';
 import 'package:custom_music_player/ui/widgets/lyrics_view.dart';
+import 'package:custom_music_player/ui/widgets/manage_folders_dialog.dart';
 import 'package:custom_music_player/ui/widgets/mini_player.dart';
 import 'package:custom_music_player/ui/widgets/now_playing_panel.dart';
 import 'package:custom_music_player/ui/widgets/now_playing_sheet.dart';
 import 'package:custom_music_player/ui/widgets/now_playing_view.dart';
 import 'package:custom_music_player/ui/widgets/player/queue_list.dart';
+import 'package:custom_music_player/ui/widgets/player/seek_bar.dart';
+import 'package:custom_music_player/ui/widgets/player/transport_buttons.dart';
 import 'package:custom_music_player/ui/widgets/player_bar.dart';
 import 'package:custom_music_player/ui/widgets/track_row.dart';
+import 'package:custom_music_player/ui/sleeve.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -63,6 +67,9 @@ void main() {
   /// What the folder picker hands back in a test; null is a cancelled pick.
   String? pickedFolder;
 
+  /// Folder paths passed to reveal in a test.
+  final revealedFolders = <String>[];
+
   /// What the Edit Info sheet asked to write, instead of touching the
   /// real files in the music folder.
   final written = <(File, TagEdit)>[];
@@ -78,6 +85,10 @@ void main() {
             source,
             library,
             pick: () async => pickedFolder,
+            reveal: (path) async {
+              revealedFolders.add(path);
+              return true;
+            },
           ),
         ),
         ChangeNotifierProvider(create: (_) => ThemeController(settings)),
@@ -137,6 +148,9 @@ void main() {
       audio = FakeAudioBackend();
       player = PlayerModel(settings, audio: audio);
       written.clear();
+      revealedFolders.clear();
+      source.activeRoots = null;
+      source.added = const [];
       // Lyrics come from a script, never lrclib.net, and are not cached
       // anywhere that outlives the test.
       lrclib = FakeLrclib()
@@ -359,7 +373,9 @@ void main() {
     expect(player.queueInPlayOrder.map((t) => t.album).toSet(), {'NA'});
   });
 
-  testWidgets('Now Playing opens by itself on a wide window', (tester) async {
+  testWidgets('the sidebar opens on Queue and switches cleanly with Lyrics', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
     // Nothing to show yet, so the panel stays out of the way.
@@ -368,18 +384,36 @@ void main() {
     await tester.tap(find.text('ABCD').first);
     await tester.pumpAndSettle();
 
+    Finder inPanel(Finder f) =>
+        find.descendant(of: find.byType(NowPlayingPanel), matching: f);
+
     expect(find.byType(NowPlayingPanel), findsOneWidget);
-    expect(find.text('Up next'), findsOneWidget);
+    expect(inPanel(find.text('Queue')), findsOneWidget);
+    expect(inPanel(find.byType(QueueList)), findsOneWidget);
+    expect(inPanel(find.byType(AlbumArt)), findsNothing);
+    expect(inPanel(find.byType(UpNextTabs)), findsNothing);
     expect(find.textContaining(RegExp(r'^\d+/17$')), findsOneWidget);
     // The player bar keeps the transport; the panel does not repeat it.
     expect(find.byTooltip('Next'), findsOneWidget);
 
-    // Both the panel's close button and the player-bar toggle say "Hide Now
-    // Playing"; use the panel's own one.
+    // Pressing the Lyrics button switches the sidebar straight to Lyrics.
+    await tester.runAsync(
+      () => LyricsStore.instance.forTrack(player.currentTrack!),
+    );
+    await tester.tap(find.byTooltip('Show lyrics'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(inPanel(find.text('Lyrics')), findsOneWidget);
+    expect(inPanel(find.byType(LyricsView)), findsOneWidget);
+    expect(inPanel(find.byType(QueueList)), findsNothing);
+    expect(inPanel(find.byType(AlbumArt)), findsNothing);
+
+    // Pressing Lyrics again closes the sidebar.
     await tester.tap(
       find.descendant(
-        of: find.byType(NowPlayingPanel),
-        matching: find.byTooltip('Hide Now Playing'),
+        of: find.byType(PlayerBar),
+        matching: find.byTooltip('Hide lyrics'),
       ),
     );
     await tester.pumpAndSettle();
@@ -390,13 +424,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingPanel), findsNothing);
 
-    // ...until asked for again.
-    await tester.tap(find.byTooltip('Show Now Playing'));
+    // ...until Queue or Lyrics is asked for again.
+    await tester.tap(find.byTooltip('Show queue'));
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingPanel), findsOneWidget);
+    expect(inPanel(find.text('Queue')), findsOneWidget);
+
+    // Clicking the playing song in the player bar opens the full-window player.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PlayerBar),
+        matching: find.text('Air'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NowPlayingView), findsOneWidget);
   });
 
-  testWidgets('on a smaller window Now Playing docks only when asked', (
+  testWidgets('on a smaller window the sidebar docks only when asked', (
     tester,
   ) async {
     // Wide enough for the full sidebar, too narrow to auto-open the panel.
@@ -406,7 +451,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingPanel), findsNothing);
 
-    await tester.tap(find.byTooltip('Show Now Playing'));
+    await tester.tap(find.byTooltip('Show queue'));
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingPanel), findsOneWidget);
 
@@ -586,6 +631,21 @@ void main() {
     expect(inView(find.text('ABCD')), findsWidgets);
     expect(inView(find.byType(QueueList)), findsOneWidget);
     expect(inView(find.byTooltip('Next')), findsOneWidget);
+    // Media controls sit directly under the album and title without a glass box.
+    expect(
+      find.ancestor(
+        of: inView(find.byType(SeekBar)),
+        matching: inView(find.byType(Glass)),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(
+        of: inView(find.byType(PlayPauseButton)),
+        matching: inView(find.byType(Glass)),
+      ),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
 
     // Space still pauses while it is up.
@@ -598,11 +658,13 @@ void main() {
     expect(find.byType(NowPlayingView), findsNothing);
   });
 
-  testWidgets('a folder added from the sidebar joins the library', (
+  testWidgets('folders can be added, muted, revealed, removed and restored', (
     tester,
   ) async {
     await pumpApp(tester);
     expect(library.trackCount, 17);
+    // The default folder itself can be removed too.
+    expect(find.byTooltip('Remove from library'), findsOneWidget);
 
     // A folder outside the fixture library holding one more song.
     final extra = await tester.runAsync(() async {
@@ -623,12 +685,88 @@ void main() {
     await tester.runAsync(folders.add);
     await tester.pumpAndSettle();
     expect(library.trackCount, 18);
-    expect(find.byTooltip('Remove from library'), findsOneWidget);
+    expect(find.byTooltip('Remove from library'), findsNWidgets(2));
 
+    // Open Manage Folders dialog from the sidebar.
+    await tester.tap(find.byTooltip('Manage folders'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ManageFoldersDialog), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
+
+    // Reveal the first folder.
+    await tester.tap(find.byIcon(Icons.folder_open_rounded).first);
+    await tester.pumpAndSettle();
+    expect(revealedFolders, [source.defaults.single.path]);
+
+    // Mute the added folder via its switch: library drops back to 17 songs.
+    await tester.runAsync(() => folders.setEnabled(extra.path, false));
+    await tester.pumpAndSettle();
+    expect(library.trackCount, 17);
+    expect(find.textContaining('Muted ·'), findsOneWidget);
+
+    // Remove the default folder, then restore it from the dialog.
+    await tester.runAsync(() => folders.remove(source.defaults.single.path));
+    await tester.pumpAndSettle();
+    expect(library.trackCount, 0);
+    expect(find.text('Restore'), findsOneWidget);
+
+    await tester.runAsync(
+      () => folders.restoreDefault(source.defaults.single.path),
+    );
+    await tester.pumpAndSettle();
+    expect(library.trackCount, 17);
+
+    // Remove the added folder.
     await tester.runAsync(() => folders.remove(extra.path));
     await tester.pumpAndSettle();
     expect(library.trackCount, 17);
-    expect(find.byTooltip('Remove from library'), findsNothing);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ManageFoldersDialog), findsNothing);
+    expect(find.byTooltip('Remove from library'), findsOneWidget);
+  });
+
+  testWidgets('queue hides played history above the currently playing track', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    // Play the 3rd track of AIR - EP (tracks: Air, Invasion, Can't Slow Me No, 258).
+    await openSection(tester, 'Albums');
+    await tester.tap(find.text('AIR - EP').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play all'));
+    await tester.pumpAndSettle();
+
+    // Advance twice so tracks 0 and 1 are now in history.
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pumpAndSettle();
+
+    final played0 = player.queueInPlayOrder[0].title;
+    final played1 = player.queueInPlayOrder[1].title;
+    final current = player.queueInPlayOrder[2].title;
+    final upcoming = player.queueInPlayOrder[3].title;
+
+    Finder inQueue(Finder f) =>
+        find.descendant(of: find.byType(QueueList), matching: f);
+
+    expect(inQueue(find.text(played0)), findsNothing);
+    expect(inQueue(find.text(played1)), findsNothing);
+    expect(inQueue(find.text(current)), findsOneWidget);
+    expect(inQueue(find.text(upcoming)), findsOneWidget);
+
+    // The currently playing song is at the very top of the queue list.
+    final currentRow = tester.widget<QueueRow>(
+      find.descendant(
+        of: find.byType(QueueList),
+        matching: find.byType(QueueRow),
+      ).first,
+    );
+    expect(currentRow.title, current);
+    expect(currentRow.isCurrent, isTrue);
   });
 
   group('Artists', () {
@@ -886,6 +1024,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Theme: Auto'), findsOneWidget);
 
+      // Folder management stays accessible from the compact icon rail.
+      expect(find.byTooltip('Manage folders'), findsOneWidget);
+      await tester.tap(find.byTooltip('Manage folders'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ManageFoldersDialog), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byTooltip('Albums'));
       await tester.pumpAndSettle();
       expect(find.text('3 albums · sorted by name'), findsOneWidget);
@@ -904,11 +1050,11 @@ void main() {
         greaterThanOrEqualTo(800),
       );
 
-      await tester.tap(find.byTooltip('Show Now Playing'));
+      await tester.tap(find.byTooltip('Show queue'));
       await tester.pumpAndSettle();
       // Open, it lines up with the window's outer padding.
       expect(tester.getRect(find.byType(NowPlayingPanel)).right, 800 - 12);
-      expect(find.text('Up next'), findsOneWidget);
+      expect(find.text('Queue'), findsOneWidget);
 
       // Tapping the dimmed library closes the panel instead of hitting a song.
       await tester.tapAt(const Offset(150, 400));
@@ -1048,6 +1194,66 @@ void main() {
       await tester.pumpAndSettle();
       expect(player.currentTrack?.title, 'Air');
     });
+
+    testWidgets('last song clears the mini player even with system nav inset', (
+      tester,
+    ) async {
+      // Simulate an Android phone with a 48px bottom navigation bar.
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      await pumpApp(tester, size: phone);
+
+      // Scroll All Songs to the very bottom.
+      final listScrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(AllSongsPage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      listScrollable.position.jumpTo(listScrollable.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      final lastTitle = library.sortedTracks.last.title;
+      final lastRow = find.ancestor(
+        of: find.text(lastTitle).last,
+        matching: find.byType(TrackRow),
+      );
+      final miniTop = tester.getRect(find.byType(MiniPlayer)).top;
+      expect(
+        tester.getRect(lastRow).bottom,
+        lessThanOrEqualTo(miniTop),
+        reason: 'Last song in All Songs must scroll completely above MiniPlayer',
+      );
+      // And tapping the last song actually plays it instead of hitting MiniPlayer.
+      await tester.tap(lastRow);
+      await tester.pumpAndSettle();
+      expect(player.currentTrack?.title, lastTitle);
+
+      // Same check on AlbumDetailPage (NA has 7 tracks).
+      await openSection(tester, 'Albums');
+      await tester.tap(find.text('NA').first);
+      await tester.pumpAndSettle();
+      final albumScrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(AlbumDetailPage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      albumScrollable.position.jumpTo(albumScrollable.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      final album = library.albums.firstWhere((a) => a.name == 'NA');
+      final lastAlbumTrack = album.tracks.last.title;
+      final lastAlbumRow = find.ancestor(
+        of: find.text(lastAlbumTrack).last,
+        matching: find.byType(TrackRow),
+      );
+      expect(
+        tester.getRect(lastAlbumRow).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(MiniPlayer)).top),
+        reason: 'Last song in AlbumDetailPage must scroll above MiniPlayer',
+      );
+    });
   });
   group('lyrics', () {
     Finder inSheet(Finder f) =>
@@ -1108,7 +1314,7 @@ void main() {
       expect(settings.showLyrics, isFalse);
     });
 
-    testWidgets('the docked panel keeps the cover above the lyrics', (
+    testWidgets('the docked panel shows only lyrics when toggled from the bar', (
       tester,
     ) async {
       await pumpApp(tester);
@@ -1117,9 +1323,15 @@ void main() {
       expect(find.byType(NowPlayingPanel), findsOneWidget);
 
       lrclib.answer = null;
-      await showLyrics(tester);
+      await tester.runAsync(
+        () => LyricsStore.instance.forTrack(player.currentTrack!),
+      );
+      await tester.tap(find.byTooltip('Show lyrics'));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
 
-      expect(inPanel(find.byType(AlbumArt)), findsOneWidget);
+      expect(inPanel(find.byType(AlbumArt)), findsNothing);
       expect(inPanel(find.byType(LyricsView)), findsOneWidget);
       expect(find.text('No lyrics found'), findsOneWidget);
       expect(lrclib.lookups, 1);
@@ -1135,11 +1347,17 @@ void main() {
       await tester.pumpAndSettle();
 
       lrclib.unavailable = true;
-      await showLyrics(tester);
+      await tester.runAsync(
+        () => LyricsStore.instance.forTrack(player.currentTrack!),
+      );
+      await tester.tap(find.byTooltip('Show lyrics'));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
       expect(find.text(unreachable), findsOneWidget);
       expect(find.text('No lyrics found'), findsNothing);
 
-      // The tap's lookup, made ahead under `runAsync` like [showLyrics]'s.
+      // The tap's lookup, made ahead under `runAsync` like above.
       lrclib.unavailable = false;
       await tester.runAsync(
         () => LyricsStore.instance.forTrack(player.currentTrack!, retry: true),
@@ -1153,21 +1371,21 @@ void main() {
       expect(lrclib.lookups, 2);
     });
 
-    testWidgets('a short window scrolls the panel instead of overflowing', (
+    testWidgets('a short window shows lyrics in the panel without overflowing', (
       tester,
     ) async {
       await pumpApp(tester, size: const Size(1400, 640));
       // Few rows fit this short a window; pick one near the top.
       await tester.tap(find.text('ABCD').first);
       await tester.pumpAndSettle();
-      // The cover fills most of the panel; the tabs are further down.
-      await tester.scrollUntilVisible(
-        inPanel(find.text('Lyrics')),
-        100,
-        scrollable: inPanel(find.byType(Scrollable)).first,
-      );
 
-      await showLyrics(tester);
+      await tester.runAsync(
+        () => LyricsStore.instance.forTrack(player.currentTrack!),
+      );
+      await tester.tap(find.byTooltip('Show lyrics'));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
 
       expect(inPanel(find.byType(LyricsView)), findsOneWidget);
       expect(tester.takeException(), isNull);

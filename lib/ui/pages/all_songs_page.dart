@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,8 +15,15 @@ import '../widgets/play_next.dart';
 import '../widgets/sleeve_widgets.dart';
 import '../widgets/track_row.dart';
 
-/// Room left under a phone list for the floating mini player and tabs.
-const double kPhoneDockClearance = 170;
+/// Minimum room left under a phone list for the floating mini player and tabs.
+const double kPhoneDockClearance = 180;
+
+/// Exact bottom clearance for a phone scroll view so the last item can scroll
+/// completely above the floating mini player, tabs, and system navigation bar.
+/// `Scaffold(extendBody: true)` reports the dock's measured height (including
+/// system insets) via `MediaQuery.paddingOf(context).bottom`.
+double phoneDockClearance(BuildContext context) =>
+    math.max(kPhoneDockClearance, MediaQuery.paddingOf(context).bottom + 24);
 
 class AllSongsPage extends StatefulWidget {
   const AllSongsPage({super.key});
@@ -40,6 +49,7 @@ class _AllSongsPageState extends State<AllSongsPage> {
     final tracks = library.sortedTracks;
     final current = player.currentTrack;
     final phone = isPhoneLayout(context);
+    final dockClearance = phone ? phoneDockClearance(context) : 8.0;
     final summary =
         '${library.trackCount} songs · ${library.albums.length} albums';
 
@@ -57,7 +67,7 @@ class _AllSongsPageState extends State<AllSongsPage> {
             itemExtent: phone ? _kPhoneRowExtent : null,
             padding: EdgeInsets.only(
               top: _kListTop,
-              bottom: phone ? kPhoneDockClearance : 8,
+              bottom: dockClearance,
               left: phone ? 8 : 0,
               // Room for the rail beside the rows.
               right: phone ? 28 : 0,
@@ -108,7 +118,7 @@ class _AllSongsPageState extends State<AllSongsPage> {
                     right: 2,
                     top: 0,
                     // Ends above the floating mini player and tabs.
-                    bottom: kPhoneDockClearance + 4,
+                    bottom: dockClearance + 4,
                     child: AlphabetRail(
                       keys: [for (final t in tracks) _sortKey(t, library)],
                       onJump: (index) => _scroll.jumpTo(

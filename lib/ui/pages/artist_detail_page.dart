@@ -15,7 +15,7 @@ import '../widgets/phone_header.dart';
 import '../widgets/play_next.dart';
 import '../widgets/sleeve_widgets.dart';
 import '../widgets/track_row.dart';
-import 'all_songs_page.dart' show kPhoneDockClearance;
+import 'all_songs_page.dart' show phoneDockClearance;
 import 'artists_page.dart' show artistCounts;
 
 /// Widest an album card may grow before another column is added.
@@ -78,7 +78,7 @@ class ArtistDetailPage extends StatelessWidget {
 
     if (phone) {
       return ListView(
-        padding: const EdgeInsets.only(bottom: kPhoneDockClearance),
+        padding: EdgeInsets.only(bottom: phoneDockClearance(context)),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

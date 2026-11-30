@@ -77,6 +77,10 @@ class DirectoryLibrarySource implements LibrarySource {
   /// Folders the user added from the sidebar, scanned after [defaults].
   List<Directory> added = const [];
 
+  /// Explicit active roots managed by [LibraryFolders]. When null, [roots]
+  /// falls back to `[...defaults, ...added]`.
+  List<Directory>? activeRoots;
+
   /// Depth cap so a stray symlink loop cannot walk forever.
   static const _maxDepth = 8;
 
@@ -85,7 +89,7 @@ class DirectoryLibrarySource implements LibrarySource {
   DirectoryLibrarySource.roots(this.defaults);
 
   /// Everything the next scan walks.
-  List<Directory> get roots => [...defaults, ...added];
+  List<Directory> get roots => activeRoots ?? [...defaults, ...added];
 
   /// The platform's default music folders.
   factory DirectoryLibrarySource.defaultLocation() =>

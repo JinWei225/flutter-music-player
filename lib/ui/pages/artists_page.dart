@@ -9,7 +9,7 @@ import '../sleeve.dart';
 import '../widgets/album_art.dart';
 import '../widgets/phone_header.dart';
 import '../widgets/sleeve_widgets.dart';
-import 'all_songs_page.dart' show kPhoneDockClearance;
+import 'all_songs_page.dart' show phoneDockClearance;
 
 /// Widest an artist card may grow before another column is added.
 const double _kMaxCardWidth = 220;
@@ -51,7 +51,7 @@ class ArtistsPage extends StatelessWidget {
       );
     } else if (phone) {
       body = ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, kPhoneDockClearance),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, phoneDockClearance(context)),
         children: [
           Glass(
             borderRadius: BorderRadius.circular(26),

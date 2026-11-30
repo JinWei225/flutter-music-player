@@ -35,25 +35,30 @@ class QueueList extends StatelessWidget {
     final player = context.watch<PlayerModel>();
     final tracks = player.queueInPlayOrder;
     final current = player.currentQueuePosition;
+    // Start from the currently playing track so previously played history stays
+    // hidden above it.
+    final start = tracks.isEmpty ? 0 : current.clamp(0, tracks.length - 1);
+    final visibleCount = tracks.length - start;
 
     return ListView.builder(
       shrinkWrap: shrinkWrap,
       physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       padding: padding,
-      itemCount: tracks.length,
+      itemCount: visibleCount,
       itemBuilder: (context, i) {
-        final t = tracks[i];
+        final queueIndex = start + i;
+        final t = tracks[queueIndex];
         return QueueRow(
-          index: i,
+          index: queueIndex,
           title: t.title,
           artist: t.artist,
           duration: t.duration,
-          isCurrent: i == current,
-          isPast: i < current,
+          isCurrent: queueIndex == current,
+          isPast: false,
           horizontalPadding: horizontalPadding,
           minHeight: rowMinHeight,
-          onTap: () => player.playQueuePosition(i),
-          onPlayNext: i == current ? null : () => player.playNext(t),
+          onTap: () => player.playQueuePosition(queueIndex),
+          onPlayNext: queueIndex == current ? null : () => player.playNext(t),
         );
       },
     );

@@ -334,7 +334,7 @@ class _Body extends StatelessWidget {
       builder: (context, box) {
         // The cover takes what is left above the names and controls, up
         // to a comfortable size.
-        final art = (box.maxHeight - 290).clamp(160.0, 460.0);
+        final art = (box.maxHeight - 280).clamp(160.0, 460.0);
         final width = art < 360 ? 360.0 : art;
         return SizedBox(
           width: width,
@@ -362,45 +362,37 @@ class _Body extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              Glass(
-                borderRadius: BorderRadius.circular(28),
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-                child: Column(
-                  children: [
-                    SeekBar(
-                      remaining: true,
-                      color: palette.accent,
-                      timeColor: s.dim,
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        ShuffleButton(
-                          size: 48,
-                          color: s.soft,
-                          accent: palette.accent,
-                        ),
-                        SkipButton.previous(size: 56, color: s.text),
-                        PlayPauseButton(
-                          size: 72,
-                          fill: palette.accent,
-                          onFill: palette.onAccent,
-                          showShortcut: true,
-                        ),
-                        SkipButton.next(size: 56, color: s.text),
-                        RepeatButton(
-                          size: 48,
-                          color: s.soft,
-                          accent: palette.accent,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    VolumeControl(color: s.soft),
-                  ],
-                ),
+              SeekBar(
+                remaining: true,
+                color: palette.accent,
+                timeColor: s.dim,
               ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  ShuffleButton(
+                    size: 48,
+                    color: s.soft,
+                    accent: palette.accent,
+                  ),
+                  SkipButton.previous(size: 56, color: s.text),
+                  PlayPauseButton(
+                    size: 72,
+                    fill: palette.accent,
+                    onFill: palette.onAccent,
+                    showShortcut: true,
+                  ),
+                  SkipButton.next(size: 56, color: s.text),
+                  RepeatButton(
+                    size: 48,
+                    color: s.soft,
+                    accent: palette.accent,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              VolumeControl(color: s.soft),
             ],
           ),
         );

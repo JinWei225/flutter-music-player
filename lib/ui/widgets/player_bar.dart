@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/player/player_model.dart';
 import '../sleeve.dart';
 import 'album_art.dart';
+import 'now_playing_panel.dart';
 import 'now_playing_view.dart';
 import 'player/seek_bar.dart';
 import 'player/transport_buttons.dart';
@@ -11,19 +12,23 @@ import 'player/volume_control.dart';
 
 /// Below this width the bar drops the volume control so the transport still
 /// has room (a tablet held upright).
-const double _kRoomyBarWidth = 860;
+const double _kRoomyBarWidth = 1040;
 
 /// The floating glass bar along the bottom of the window: the song on the
-/// left, the transport and position line in the middle, volume, the Now
-/// Playing toggle and the full-window player on the right.
+/// left (clicking it opens the full-window player), the transport and position
+/// line in the middle, and volume, lyrics, queue and full-window buttons on
+/// the right.
 class PlayerBar extends StatelessWidget {
-  final bool nowPlayingOpen;
-  final VoidCallback onToggleNowPlaying;
+  /// Which side panel is open, or null when closed.
+  final SidePanelMode? activePanel;
+  final VoidCallback onToggleQueue;
+  final VoidCallback onToggleLyrics;
 
   const PlayerBar({
     super.key,
-    required this.nowPlayingOpen,
-    required this.onToggleNowPlaying,
+    required this.activePanel,
+    required this.onToggleQueue,
+    required this.onToggleLyrics,
   });
 
   @override
@@ -36,7 +41,7 @@ class PlayerBar extends StatelessWidget {
       type: MaterialType.transparency,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: track == null ? null : onToggleNowPlaying,
+        onTap: track == null ? null : () => NowPlayingView.show(context),
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: Row(
@@ -76,6 +81,9 @@ class PlayerBar extends StatelessWidget {
         ),
       ),
     );
+
+    final lyricsOpen = activePanel == SidePanelMode.lyrics;
+    final queueOpen = activePanel == SidePanelMode.queue;
 
     return Glass(
       borderRadius: BorderRadius.circular(26),
@@ -123,19 +131,36 @@ class PlayerBar extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     if (roomy) ...[
-                      const Flexible(child: VolumeControl(sliderWidth: 96)),
+                      const Flexible(child: VolumeControl(sliderWidth: 92)),
                       const SizedBox(width: 8),
                     ],
-                    _NowPlayingToggle(
-                      open: nowPlayingOpen,
-                      onPressed: onToggleNowPlaying,
+                    RoundIconButton(
+                      tooltip: lyricsOpen ? 'Hide lyrics' : 'Show lyrics',
+                      icon: Icons.lyrics_rounded,
+                      iconSize: 20,
+                      size: 40,
+                      color: lyricsOpen ? s.mew : s.text,
+                      background: lyricsOpen ? s.mewSoft : s.hover,
+                      lit: lyricsOpen,
+                      onPressed: onToggleLyrics,
+                    ),
+                    const SizedBox(width: 6),
+                    RoundIconButton(
+                      tooltip: queueOpen ? 'Hide queue' : 'Show queue',
+                      icon: Icons.queue_music_rounded,
+                      iconSize: 21,
+                      size: 40,
+                      color: queueOpen ? s.mew : s.text,
+                      background: queueOpen ? s.mewSoft : s.hover,
+                      lit: queueOpen,
+                      onPressed: onToggleQueue,
                     ),
                     const SizedBox(width: 6),
                     RoundIconButton(
                       tooltip: 'Full-window player',
                       icon: Icons.open_in_full_rounded,
-                      size: 44,
-                      iconSize: 20,
+                      size: 40,
+                      iconSize: 19,
                       color: track == null ? s.faint : s.text,
                       background: s.hover,
                       onPressed: track == null
@@ -149,28 +174,6 @@ class PlayerBar extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-/// Opens and closes Now Playing (cover, lyrics and the queue).
-class _NowPlayingToggle extends StatelessWidget {
-  final bool open;
-  final VoidCallback onPressed;
-
-  const _NowPlayingToggle({required this.open, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = SleeveColors.of(context);
-    return RoundIconButton(
-      tooltip: open ? 'Hide Now Playing' : 'Show Now Playing',
-      icon: Icons.queue_music_rounded,
-      iconSize: 22,
-      size: 44,
-      color: open ? s.mew : s.text,
-      background: open ? s.mewSoft : s.hover,
-      onPressed: onPressed,
     );
   }
 }

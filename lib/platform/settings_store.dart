@@ -10,6 +10,8 @@ class SettingsStore {
   static const _showLyricsKey = 'ui.showLyrics';
   static const _recentAlbumsKey = 'library.recentAlbums';
   static const _addedFoldersKey = 'library.addedFolders';
+  static const _disabledFoldersKey = 'library.disabledFolders';
+  static const _removedDefaultFoldersKey = 'library.removedDefaultFolders';
 
   final SharedPreferences _prefs;
 
@@ -62,6 +64,20 @@ class SettingsStore {
 
   Future<void> setAddedFolders(List<String> folders) =>
       _prefs.setStringList(_addedFoldersKey, folders);
+
+  /// Library folders (default or added) currently muted/excluded from scans.
+  List<String> get disabledFolders =>
+      _prefs.getStringList(_disabledFoldersKey) ?? const [];
+
+  Future<void> setDisabledFolders(List<String> folders) =>
+      _prefs.setStringList(_disabledFoldersKey, folders);
+
+  /// Platform default folders the user explicitly removed from the library.
+  List<String> get removedDefaultFolders =>
+      _prefs.getStringList(_removedDefaultFoldersKey) ?? const [];
+
+  Future<void> setRemovedDefaultFolders(List<String> folders) =>
+      _prefs.setStringList(_removedDefaultFoldersKey, folders);
 
   // Repeat mode is deliberately NOT persisted: the app always starts on
   // repeat-list, per the app's default-playback behaviour.

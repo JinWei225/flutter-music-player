@@ -7,7 +7,7 @@ import '../sleeve.dart';
 import '../widgets/album_card.dart';
 import '../widgets/phone_header.dart';
 import '../widgets/sleeve_widgets.dart';
-import 'all_songs_page.dart' show kPhoneDockClearance;
+import 'all_songs_page.dart' show phoneDockClearance;
 
 /// Widest a tile may grow before another column is added, and the spacing
 /// between tiles.
@@ -44,7 +44,12 @@ class AlbumsPage extends StatelessWidget {
               final tile = (width - gap * (columns - 1)) / columns;
               return GridView.builder(
                 padding: phone
-                    ? const EdgeInsets.fromLTRB(16, 12, 16, kPhoneDockClearance)
+                    ? EdgeInsets.fromLTRB(
+                        16,
+                        12,
+                        16,
+                        phoneDockClearance(context),
+                      )
                     : const EdgeInsets.only(bottom: 16),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: columns,

@@ -14,7 +14,7 @@ import '../widgets/phone_header.dart';
 import '../widgets/play_next.dart';
 import '../widgets/sleeve_widgets.dart';
 import '../widgets/track_row.dart';
-import 'all_songs_page.dart' show kPhoneDockClearance;
+import 'all_songs_page.dart' show phoneDockClearance;
 
 /// One album: a glass header with its cover, names and play buttons over
 /// the track list.
@@ -54,7 +54,7 @@ class AlbumDetailPage extends StatelessWidget {
     if (phone) {
       // One scrolling column: the header scrolls away under a long album.
       return ListView(
-        padding: const EdgeInsets.only(bottom: kPhoneDockClearance),
+        padding: EdgeInsets.only(bottom: phoneDockClearance(context)),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

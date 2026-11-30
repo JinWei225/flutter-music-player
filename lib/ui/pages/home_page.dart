@@ -14,7 +14,7 @@ import '../widgets/phone_header.dart';
 import '../widgets/play_next.dart';
 import '../widgets/sleeve_widgets.dart';
 import '../widgets/track_row.dart';
-import 'all_songs_page.dart' show LibraryEmptyState, kPhoneDockClearance;
+import 'all_songs_page.dart' show LibraryEmptyState, phoneDockClearance;
 
 /// Songs shown on Home before "See all".
 const int _kSongPreview = 6;
@@ -101,7 +101,7 @@ class HomePage extends StatelessWidget {
 
     if (phone) {
       return ListView(
-        padding: const EdgeInsets.only(bottom: kPhoneDockClearance),
+        padding: EdgeInsets.only(bottom: phoneDockClearance(context)),
         children: [
           PhoneHeader(title: title, subtitle: counts),
           Padding(

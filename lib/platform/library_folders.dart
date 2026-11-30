@@ -12,8 +12,25 @@ import 'settings_store.dart';
 /// What happened when the user picked a folder to add.
 enum AddFolderResult { added, cancelled, alreadyIncluded, failed }
 
+/// One folder shown in the sidebar and the Manage Folders dialog.
+class LibraryFolderEntry {
+  final String path;
+  final bool isDefault;
+  final bool enabled;
+
+  const LibraryFolderEntry({
+    required this.path,
+    required this.isDefault,
+    required this.enabled,
+  });
+}
+
 /// The folders the library is read from: the platform defaults, plus any the
-/// user adds from the sidebar, kept across restarts.
+/// user adds from the sidebar or Manage Folders dialog, kept across restarts.
+///
+/// Users can add folders, toggle any folder active/muted, remove any folder
+/// (including defaults, which can be restored later), rescan, and reveal a
+/// folder in the system file manager.
 ///
 /// macOS only lets a sandboxed app read a folder the user picked for as long
 /// as it keeps a security-scoped bookmark to it, opened again at every
@@ -34,35 +51,107 @@ class LibraryFolders extends ChangeNotifier {
   /// Picks a folder; replaceable in tests, where there is no system picker.
   final Future<String?> Function() _pick;
 
+  /// Opens a folder in the system file manager; replaceable in tests.
+  final Future<bool> Function(String path) _reveal;
+
   List<({String path, String? bookmark})> _added = [];
+  Set<String> _disabled = {};
+  Set<String> _removedDefaults = {};
 
   LibraryFolders(
     this._settings,
     this._source,
     this._library, {
     Future<String?> Function()? pick,
-  }) : _pick = pick ?? _systemPicker;
+    Future<bool> Function(String path)? reveal,
+  }) : _pick = pick ?? _systemPicker,
+       _reveal = reveal ?? _systemReveal;
 
   static Future<String?> _systemPicker() =>
       getDirectoryPath(confirmButtonText: 'Add folder');
 
+  static Future<bool> _systemReveal(String path) async {
+    try {
+      if (Platform.isMacOS) {
+        final r = await Process.run('open', [path]);
+        return r.exitCode == 0;
+      } else if (Platform.isWindows) {
+        final r = await Process.run('explorer', [path]);
+        return r.exitCode == 0;
+      } else if (Platform.isLinux) {
+        final r = await Process.run('xdg-open', [path]);
+        return r.exitCode == 0;
+      }
+      return false;
+    } on ProcessException catch (e) {
+      debugPrint('Could not open $path: $e');
+      return false;
+    }
+  }
+
+  /// A folder as people write it, with the user's home folder as `~`. The
+  /// home folder is matched by shape rather than read from the environment:
+  /// a sandboxed Mac app's HOME is its container, not the user's folder.
+  static String shortPath(String path) => path.replaceFirst(
+    RegExp(r'^(/Users/[^/]+|/home/[^/]+|[A-Za-z]:\\Users\\[^\\]+)'),
+    '~',
+  );
+
+  static String _norm(String p) =>
+      p.endsWith(Platform.pathSeparator) && p.length > 1
+      ? p.substring(0, p.length - 1)
+      : p;
+
   bool get supported => _source != null;
 
-  /// The folders scanned whatever the user does.
-  List<String> get defaults => [
+  /// All platform default folders, including any the user removed.
+  List<String> get allDefaults => [
     for (final d in _source?.defaults ?? const <Directory>[]) d.path,
+  ];
+
+  /// The default folders currently in the library (not removed).
+  List<String> get defaults => [
+    for (final path in allDefaults)
+      if (!_removedDefaults.contains(_norm(path))) path,
+  ];
+
+  /// Platform default folders the user explicitly removed.
+  List<String> get removedDefaults => [
+    for (final path in allDefaults)
+      if (_removedDefaults.contains(_norm(path))) path,
   ];
 
   /// The folders the user added, in the order they were added.
   List<String> get added => [for (final f in _added) f.path];
 
-  /// Reads the saved folders and, on macOS, reopens each one's bookmark, so
-  /// the first scan already includes them. A folder that can no longer be
-  /// opened (deleted, or on a drive that is not plugged in) is kept, so it
-  /// comes back when it does; the scan just finds nothing there.
+  /// All folders in the library (non-removed defaults followed by added),
+  /// along with whether each is currently active or muted.
+  List<LibraryFolderEntry> get entries => [
+    for (final path in defaults)
+      LibraryFolderEntry(
+        path: path,
+        isDefault: true,
+        enabled: !_disabled.contains(_norm(path)),
+      ),
+    for (final f in _added)
+      LibraryFolderEntry(
+        path: f.path,
+        isDefault: false,
+        enabled: !_disabled.contains(_norm(f.path)),
+      ),
+  ];
+
+  bool isEnabled(String path) => !_disabled.contains(_norm(path));
+
+  /// Reads the saved folders, muted states, and removed defaults, and on macOS
+  /// reopens each added folder's bookmark before the first scan.
   Future<void> restore() async {
     final source = _source;
     if (source == null) return;
+    _disabled = {for (final p in _settings.disabledFolders) _norm(p)};
+    _removedDefaults = {
+      for (final p in _settings.removedDefaultFolders) _norm(p),
+    };
     final saved = <({String path, String? bookmark})>[];
     for (final raw in _settings.addedFolders) {
       try {
@@ -97,7 +186,25 @@ class LibraryFolders extends ChangeNotifier {
       return AddFolderResult.failed;
     }
     if (path == null) return AddFolderResult.cancelled;
-    if (_covers(source.roots.map((d) => d.path), path)) {
+    final normPath = _norm(path);
+
+    // If the user re-picks a previously removed default folder, restore it.
+    if (_removedDefaults.contains(normPath)) {
+      _removedDefaults = {..._removedDefaults}..remove(normPath);
+      _disabled = {..._disabled}..remove(normPath);
+      _apply();
+      await _save();
+      await _library.load();
+      return AddFolderResult.added;
+    }
+
+    // Reject exact duplicates or subfolders of an already active folder.
+    final alreadyListed = entries.any((e) => _norm(e.path) == normPath);
+    if (alreadyListed ||
+        _covers(
+          entries.where((e) => e.enabled).map((e) => e.path),
+          path,
+        )) {
       return AddFolderResult.alreadyIncluded;
     }
 
@@ -114,31 +221,75 @@ class LibraryFolders extends ChangeNotifier {
       }
     }
     _added = [..._added, (path: path, bookmark: bookmark)];
+    _disabled = {..._disabled}..remove(normPath);
     _apply();
     await _save();
     await _library.load();
     return AddFolderResult.added;
   }
 
-  /// Takes an added folder out of the library and rescans.
-  Future<void> remove(String path) async {
-    final before = _added.length;
-    _added = [
-      for (final f in _added)
-        if (f.path != path) f,
-    ];
-    if (_added.length == before) return;
+  /// Toggles whether [path] is scanned (active vs muted) and rescans.
+  Future<void> setEnabled(String path, bool enabled) async {
+    final normPath = _norm(path);
+    final wasEnabled = !_disabled.contains(normPath);
+    if (wasEnabled == enabled) return;
+    _disabled = {..._disabled};
+    if (enabled) {
+      _disabled.remove(normPath);
+    } else {
+      _disabled.add(normPath);
+    }
     _apply();
     await _save();
     await _library.load();
   }
 
+  /// Takes an added or default folder out of the library and rescans.
+  Future<void> remove(String path) async {
+    final normPath = _norm(path);
+    var changed = false;
+
+    final beforeAdded = _added.length;
+    _added = [
+      for (final f in _added)
+        if (_norm(f.path) != normPath) f,
+    ];
+    if (_added.length != beforeAdded) {
+      changed = true;
+    } else if (allDefaults.any((d) => _norm(d) == normPath) &&
+        !_removedDefaults.contains(normPath)) {
+      _removedDefaults = {..._removedDefaults, normPath};
+      changed = true;
+    }
+
+    if (!changed) return;
+    _disabled = {..._disabled}..remove(normPath);
+    _apply();
+    await _save();
+    await _library.load();
+  }
+
+  /// Restores a previously removed default folder and rescans.
+  Future<void> restoreDefault(String path) async {
+    final normPath = _norm(path);
+    if (!_removedDefaults.contains(normPath)) return;
+    _removedDefaults = {..._removedDefaults}..remove(normPath);
+    _disabled = {..._disabled}..remove(normPath);
+    _apply();
+    await _save();
+    await _library.load();
+  }
+
+  /// Rescans all currently active library folders.
+  Future<void> rescan() => _library.load();
+
+  /// Opens [path] in the system file manager (Finder / Explorer / Files).
+  Future<bool> reveal(String path) => _reveal(path);
+
   /// True when [path] is one of [roots] or inside one of them.
   static bool _covers(Iterable<String> roots, String path) {
-    String norm(String p) =>
-        p.endsWith(Platform.pathSeparator) ? p.substring(0, p.length - 1) : p;
-    final target = norm(path);
-    for (final r in roots.map(norm)) {
+    final target = _norm(path);
+    for (final r in roots.map(_norm)) {
       if (target == r || target.startsWith('$r${Platform.pathSeparator}')) {
         return true;
       }
@@ -170,12 +321,23 @@ class LibraryFolders extends ChangeNotifier {
   }
 
   void _apply() {
-    _source?.added = [for (final f in _added) Directory(f.path)];
+    final source = _source;
+    if (source != null) {
+      source.added = [for (final f in _added) Directory(f.path)];
+      source.activeRoots = [
+        for (final entry in entries)
+          if (entry.enabled) Directory(entry.path),
+      ];
+    }
     notifyListeners();
   }
 
-  Future<void> _save() => _settings.setAddedFolders([
-    for (final f in _added)
-      jsonEncode({'path': f.path, 'bookmark': ?f.bookmark}),
-  ]);
+  Future<void> _save() async {
+    await _settings.setAddedFolders([
+      for (final f in _added)
+        jsonEncode({'path': f.path, 'bookmark': ?f.bookmark}),
+    ]);
+    await _settings.setDisabledFolders(_disabled.toList()..sort());
+    await _settings.setRemovedDefaultFolders(_removedDefaults.toList()..sort());
+  }
 }
