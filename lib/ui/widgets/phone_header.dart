@@ -16,7 +16,8 @@ bool isPhoneLayout(BuildContext context) =>
 
 /// The top of a phone page: its big title, then round glass buttons for
 /// play-by-name, an optional page control (the sort menu) and the theme.
-/// The sidebar carries search and the theme everywhere else.
+/// On wider windows the search bar sits above the page and the theme in the
+/// sidebar.
 class PhoneHeader extends StatelessWidget {
   final String title;
   final String? subtitle;

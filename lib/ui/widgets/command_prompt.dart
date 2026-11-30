@@ -300,6 +300,29 @@ class _CommandPromptState extends State<CommandPrompt> {
                   ),
                 ),
               ),
+              // The shortcut means nothing on a touch screen.
+              if (!focused &&
+                  _controller.text.isEmpty &&
+                  defaultTargetPlatform != TargetPlatform.android &&
+                  defaultTargetPlatform != TargetPlatform.iOS) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: s.hover,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    defaultTargetPlatform == TargetPlatform.macOS
+                        ? '⌘K'
+                        : 'Ctrl K',
+                    style: sleeveBody(12, color: s.dim),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

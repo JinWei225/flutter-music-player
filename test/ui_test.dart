@@ -249,29 +249,25 @@ void main() {
     );
   });
 
-  testWidgets('the filter narrows Songs, and Play all plays what is left', (
+  testWidgets('every layout shows only one search box or search button', (
     tester,
   ) async {
-    await pumpApp(tester);
+    // Desktop wide: only the top CommandPrompt, no sidebar button or Songs filter.
+    await pumpApp(tester, size: const Size(1280, 800));
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(CommandPrompt), findsOneWidget);
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
 
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AllSongsPage),
-        matching: find.byType(TextField),
-      ),
-      'yeji air',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('ABCD'), findsNothing);
-    expect(find.text('Air'), findsWidgets);
+    // Tablet / medium: still only the single top CommandPrompt.
+    await pumpApp(tester, size: const Size(850, 800));
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(CommandPrompt), findsOneWidget);
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
 
-    await tester.tap(find.text('Play all'));
-    await tester.pumpAndSettle();
-    expect(player.queueInPlayOrder.map((t) => t.artist).toSet(), {'YEJI'});
-
-    await tester.tap(find.byTooltip('Clear filter'));
-    await tester.pumpAndSettle();
-    expect(find.text('ABCD'), findsWidgets);
+    // Phone: no inline TextField on Songs, only the single header search button.
+    await pumpApp(tester, size: const Size(400, 860));
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
   });
 
   testWidgets('clicking a song plays that exact file', (tester) async {
@@ -1012,7 +1008,6 @@ void main() {
       expect(rail, findsOneWidget);
       double offset() => tester
           .state<ScrollableState>(
-            // The list's, not the filter field's (a text field scrolls too).
             find.descendant(
               of: find.byType(ListView),
               matching: find.byType(Scrollable),

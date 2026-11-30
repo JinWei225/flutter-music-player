@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -400,7 +399,6 @@ class _AppShellState extends State<AppShell> {
           section: _section,
           onSelect: _select,
           compact: medium,
-          onSearch: () => _promptFocus.requestFocus(),
         ),
         const SizedBox(width: gap),
         Expanded(child: main),
@@ -605,7 +603,6 @@ class _SearchField extends StatelessWidget {
 class _Sidebar extends StatelessWidget {
   final _Section section;
   final ValueChanged<_Section> onSelect;
-  final VoidCallback onSearch;
 
   /// Icons only, for widths where the labels would crowd the library.
   final bool compact;
@@ -613,7 +610,6 @@ class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.section,
     required this.onSelect,
-    required this.onSearch,
     this.compact = false,
   });
 
@@ -688,17 +684,6 @@ class _Sidebar extends StatelessWidget {
                     ),
             ),
             const SizedBox(height: 22),
-            if (compact)
-              _NavItem(
-                icon: Icons.search_rounded,
-                label: 'Search',
-                selected: false,
-                compact: true,
-                onTap: onSearch,
-              )
-            else
-              _SearchButton(onTap: onSearch),
-            const SizedBox(height: 18),
             ...items,
             if (!compact) ...[
               const SizedBox(height: 22),
@@ -898,59 +883,6 @@ class _ThemeSwitch extends StatelessWidget {
           const SizedBox(width: 4),
           segment(ThemeMode.system),
         ],
-      ),
-    );
-  }
-}
-
-/// The sidebar's search button: focuses the play-by-name field.
-class _SearchButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _SearchButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = SleeveColors.of(context);
-    return Material(
-      color: s.hover,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: s.glassRim),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          child: Row(
-            children: [
-              Icon(Icons.search_rounded, size: 18, color: s.dim),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('Search', style: sleeveBody(14, color: s.dim)),
-              ),
-              // The shortcut means nothing on a touch screen.
-              if (!(Platform.isAndroid || Platform.isIOS))
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: s.hover,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    defaultTargetPlatform == TargetPlatform.macOS
-                        ? '⌘K'
-                        : 'Ctrl K',
-                    style: sleeveBody(12, color: s.dim),
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }
