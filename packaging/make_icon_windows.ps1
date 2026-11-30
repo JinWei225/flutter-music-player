@@ -1,39 +1,26 @@
 # Writes windows/runner/resources/app_icon.ico: the same tile make_icons.py
-# draws for the other platforms (accent gradient, rounded corners, the
-# graphic_eq glyph from Flutter's MaterialIcons font), without needing Python.
+# draws for the other platforms (dark Sleeve tile, rounded corners, and
+# Mewsic's orange cat-head mark), without needing Python or Flutter.
 #
-#   powershell -File packaging\make_icon_windows.ps1 [-Flutter C:\path\to\flutter]
+#   powershell -File packaging\make_icon_windows.ps1
 #
-# Keep ACCENT_* and GLYPH in step with make_icons.py.
-param(
-  [string]$Flutter = ''
-)
+# Keep colours and geometry in step with packaging/make_icons.py and
+# _MarkPainter in lib/ui/widgets/sleeve_widgets.dart.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-$glyph = [char]0xF7BD                       # Icons.graphic_eq_rounded
-$top = [System.Drawing.Color]::FromArgb(182, 129, 93)      # #B6815D
-$bottom = [System.Drawing.Color]::FromArgb(129, 99, 78)    # #81634E
+$markColor = [System.Drawing.Color]::FromArgb(255, 138, 91)  # #FF8A5B
+$top = [System.Drawing.Color]::FromArgb(32, 30, 40)          # #201E28
+$bottom = [System.Drawing.Color]::FromArgb(20, 19, 25)       # #141319
 $sizes = 16, 24, 32, 48, 64, 128, 256
 
-if (-not $Flutter) {
-  $cmd = Get-Command flutter -ErrorAction SilentlyContinue
-  if ($cmd) { $Flutter = Split-Path (Split-Path $cmd.Source) }
-}
-$fontFile = Join-Path $Flutter 'bin\cache\artifacts\material_fonts\MaterialIcons-Regular.otf'
-if (-not (Test-Path $fontFile)) { throw "MaterialIcons font not found at $fontFile (pass -Flutter)" }
-
-$fonts = New-Object System.Drawing.Text.PrivateFontCollection
-$fonts.AddFontFile($fontFile)
-
 function New-Tile([int]$size) {
-  # Supersampled, then scaled down, so the corners and glyph stay clean.
+  # Supersampled, then scaled down, so the corners and mark stay clean.
   $scale = if ($size -le 128) { 4 } else { 2 }
   $s = $size * $scale
   $big = New-Object System.Drawing.Bitmap $s, $s, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $g = [System.Drawing.Graphics]::FromImage($big)
   $g.SmoothingMode = 'AntiAlias'
-  $g.TextRenderingHint = 'AntiAliasGridFit'
 
   $r = [int]($s * 0.22)
   $d = $r * 2
@@ -48,12 +35,34 @@ function New-Tile([int]$size) {
   $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, $top, $bottom, 90
   $g.FillPath($brush, $path)
 
-  $font = New-Object System.Drawing.Font $fonts.Families[0], ([single]($s * 0.60)), ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
-  $format = New-Object System.Drawing.StringFormat
-  $format.Alignment = 'Center'
-  $format.LineAlignment = 'Center'
-  $g.DrawString([string]$glyph, $font, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, 0, $s, $s), $format)
-  $g.Dispose()
+  # Cat-head "m" mark on the 32-unit grid, scaled to 74% of the tile.
+  $unit = ([single]($s * 0.74)) / 32.0
+  $ox = ($s - 32.0 * $unit) / 2.0
+  $oy = ($s - 32.0 * $unit) / 2.0 + 0.5 * $unit
+
+  $pts = [System.Drawing.PointF[]]@(
+    (New-Object System.Drawing.PointF ($ox + 5.0 * $unit), ($oy + 27.0 * $unit)),
+    (New-Object System.Drawing.PointF ($ox + 5.0 * $unit), ($oy + 9.0 * $unit)),
+    (New-Object System.Drawing.PointF ($ox + 10.0 * $unit), ($oy + 4.0 * $unit)),
+    (New-Object System.Drawing.PointF ($ox + 14.0 * $unit), ($oy + 10.0 * $unit)),
+    (New-Object System.Drawing.PointF ($ox + 18.0 * $unit), ($oy + 10.0 * $unit)),
+    (New-Object System.Drawing.PointF ($ox + 22.0 * $unit), ($oy + 4.0 * $unit)),
+    (New-Object System.Drawing.PointF ($ox + 27.0 * $unit), ($oy + 9.0 * $unit)),
+    (New-Object System.Drawing.PointF ($ox + 27.0 * $unit), ($oy + 27.0 * $unit))
+  )
+  $pen = New-Object System.Drawing.Pen $markColor, ([single](3.0 * $unit))
+  $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+  $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+  $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+  $g.DrawLines($pen, $pts)
+
+  $eyeBrush = New-Object System.Drawing.SolidBrush $markColor
+  $eyeR = [single](1.8 * $unit)
+  $eyeD = $eyeR * 2
+  $g.FillEllipse($eyeBrush, ($ox + 12.0 * $unit - $eyeR), ($oy + 17.0 * $unit - $eyeR), $eyeD, $eyeD)
+  $g.FillEllipse($eyeBrush, ($ox + 20.0 * $unit - $eyeR), ($oy + 17.0 * $unit - $eyeR), $eyeD, $eyeD)
+
+  $pen.Dispose(); $eyeBrush.Dispose(); $brush.Dispose(); $path.Dispose(); $g.Dispose()
 
   $out = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $og = [System.Drawing.Graphics]::FromImage($out)

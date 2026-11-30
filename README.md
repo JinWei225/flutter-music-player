@@ -219,8 +219,9 @@ folder somewhere such as `C:\Program Files\Mewsic` and make a shortcut to the
 executable. Keep the folder together — the executable will not run on its own.
 
 The executable's icon is `windows/runner/resources/app_icon.ico`, drawn by
-`packaging\make_icon_windows.ps1` (PowerShell only, no Python) from the same
-glyph and colours as `make_icons.py`; re-run it after changing the accent.
+`packaging\make_icon_windows.ps1` (PowerShell only, no Python) — or
+`python3 packaging/make_icons.py --windows windows/runner/resources/app_icon.ico` —
+from the same cat-head mark and Sleeve palette as `make_icons.py`.
 
 #### Raycast and `mewsic://` links on Windows
 
@@ -308,24 +309,26 @@ on a different machine.
 | The second root in `MusicFolders.resolve()` | macOS only |
 | `android/app/src/main/res/mipmap-*` and `drawable-*` | Android only |
 | `MediaStoreLibrarySource` | Android only |
-| `_accent` in `lib/ui/theme.dart` | every platform |
-| `ACCENT_TOP` / `ACCENT_BOTTOM` in `packaging/make_icons.py` | every platform |
+| `SleeveColors` in `lib/ui/sleeve.dart` | every platform |
+| `MARK_COLOR` / `BG_TOP` / `BG_BOTTOM` in `packaging/make_icons.py` | every platform |
 
 The macOS entitlement `com.apple.security.assets.music.read-write` is what lets
 the sandboxed app read `~/Music` and save tag edits there; nothing else grants it. The extra scan root
 is `~/Music/Music/Media.localized`, where Apple Music keeps purchased songs —
 Linux and Windows scan `~/Music` alone and never see that path.
 
-The accent colour lives in two places that do not talk to each other. Dart
-never reads the icon gradient, so changing `_accent` alone leaves the launcher
-icon on the old colour. Change both, then regenerate:
+The icon palette lives separately from Dart's theme. After changing Mewsic's
+accent or mark, update `packaging/make_icons.py` (and `packaging/make_icon_windows.ps1`)
+and regenerate:
 
 ```bash
 python3 packaging/make_icons.py --macos macos/Runner/Assets.xcassets/AppIcon.appiconset
 python3 packaging/make_icons.py --android android/app/src/main/res
+python3 packaging/make_icons.py --windows windows/runner/resources/app_icon.ico
+python3 packaging/make_icons.py --raycast raycast/assets/icon.png
 ```
 
-Both commands rewrite committed PNGs, so expect icon files in your diff even
+These commands rewrite committed icon files, so expect them in your diff even
 when you only meant to touch one platform.
 
 ## Development
@@ -353,7 +356,7 @@ test/fixtures/sync.sh
 That fills `test/fixtures/library` (gitignored). `MEWSIC_TEST_LIBRARY`
 points the tests at a copy kept somewhere else.
 
-`packaging/make_icons.py` generates every icon from the same Material glyph
+`packaging/make_icons.py` generates every icon from the same cat-head mark
 the app shows in its sidebar, so the launcher, notification and in-app marks
 cannot drift apart:
 
