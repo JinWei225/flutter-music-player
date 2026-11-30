@@ -37,7 +37,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   window.StartWithLink(link);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
+  Win32Window::Size size(1320, 840);
+  if (const auto saved = FlutterWindow::LoadSavedBounds()) {
+    size = Win32Window::Size(saved->width, saved->height);
+    window.ApplySavedBounds(*saved);
+  }
   if (!window.Create(L"Mewsic", origin, size)) {
     return EXIT_FAILURE;
   }

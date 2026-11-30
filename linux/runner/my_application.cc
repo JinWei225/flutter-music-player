@@ -10,9 +10,94 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  gint window_width;
+  gint window_height;
+  gboolean window_maximized;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static constexpr gint kDefaultWindowWidth = 1320;
+static constexpr gint kDefaultWindowHeight = 840;
+static constexpr gint kMinWindowWidth = 1000;
+static constexpr gint kMinWindowHeight = 620;
+
+static gchar* window_state_path() {
+  return g_build_filename(g_get_user_config_dir(), "mewsic", "window.conf",
+                          nullptr);
+}
+
+static void load_window_state(MyApplication* self) {
+  self->window_width = kDefaultWindowWidth;
+  self->window_height = kDefaultWindowHeight;
+  self->window_maximized = FALSE;
+
+  g_autofree gchar* path = window_state_path();
+  g_autoptr(GKeyFile) file = g_key_file_new();
+  if (!g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, nullptr)) {
+    return;
+  }
+
+  g_autoptr(GError) error = nullptr;
+  gint w = g_key_file_get_integer(file, "window", "width", &error);
+  if (error == nullptr && w >= kMinWindowWidth) {
+    self->window_width = w;
+  }
+  g_clear_error(&error);
+  gint h = g_key_file_get_integer(file, "window", "height", &error);
+  if (error == nullptr && h >= kMinWindowHeight) {
+    self->window_height = h;
+  }
+  g_clear_error(&error);
+  gboolean max = g_key_file_get_boolean(file, "window", "maximized", &error);
+  if (error == nullptr) {
+    self->window_maximized = max;
+  }
+}
+
+static void save_window_state(MyApplication* self) {
+  g_autofree gchar* path = window_state_path();
+  g_autofree gchar* dir = g_path_get_dirname(path);
+  g_mkdir_with_parents(dir, 0700);
+
+  g_autoptr(GKeyFile) file = g_key_file_new();
+  g_key_file_set_integer(file, "window", "width", self->window_width);
+  g_key_file_set_integer(file, "window", "height", self->window_height);
+  g_key_file_set_boolean(file, "window", "maximized", self->window_maximized);
+  g_key_file_save_to_file(file, path, nullptr);
+}
+
+static gboolean window_configure_cb(GtkWidget* widget, GdkEventConfigure* event,
+                                    gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  // Not event->width/height: with the GNOME header bar GTK draws the frame
+  // itself, and the event's size includes the frame's shadow, which
+  // gtk_window_set_default_size does not. Saving it would grow the window
+  // by the shadow on every launch.
+  gint width = 0;
+  gint height = 0;
+  gtk_window_get_size(GTK_WINDOW(widget), &width, &height);
+  if (!self->window_maximized && width >= kMinWindowWidth &&
+      height >= kMinWindowHeight) {
+    self->window_width = width;
+    self->window_height = height;
+  }
+  return FALSE;
+}
+
+static gboolean window_state_cb(GtkWidget* widget, GdkEventWindowState* event,
+                                gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->window_maximized =
+      (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+  return FALSE;
+}
+
+static gboolean window_delete_cb(GtkWidget* widget, GdkEvent* event,
+                                 gpointer user_data) {
+  save_window_state(MY_APPLICATION(user_data));
+  return FALSE;
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -52,13 +137,22 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "Mewsic");
   }
 
-  gtk_window_set_default_size(window, 1320, 840);
+  load_window_state(self);
+  gtk_window_set_default_size(window, self->window_width, self->window_height);
+  if (self->window_maximized) {
+    gtk_window_maximize(window);
+  }
+  g_signal_connect(window, "configure-event", G_CALLBACK(window_configure_cb),
+                   self);
+  g_signal_connect(window, "window-state-event", G_CALLBACK(window_state_cb),
+                   self);
+  g_signal_connect(window, "delete-event", G_CALLBACK(window_delete_cb), self);
 
   // The sidebar + track columns + player bar need room; below this the
   // layout starts clipping rather than reflowing.
   GdkGeometry min_size;
-  min_size.min_width = 1000;
-  min_size.min_height = 620;
+  min_size.min_width = kMinWindowWidth;
+  min_size.min_height = kMinWindowHeight;
   gtk_window_set_geometry_hints(window, nullptr, &min_size, GDK_HINT_MIN_SIZE);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
