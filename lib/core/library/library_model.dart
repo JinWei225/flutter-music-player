@@ -76,25 +76,38 @@ class LibraryModel extends ChangeNotifier {
   /// All songs in the user's chosen order.
   List<Track> get sortedTracks => _sorted ??= [..._tracks]..sort(_comparator);
 
+  /// Counts scans started, so a scan that a newer one overtook is dropped.
+  int _generation = 0;
+
+  /// Scans the library. A scan reads the folder list as it is when it
+  /// starts, so when another starts before it finishes (muting two folders
+  /// in a row) only the newest one's result is kept, whichever ends last.
   Future<void> load() async {
+    final generation = ++_generation;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _tracks = await source.loadTracks();
+      final tracks = await source.loadTracks();
+      if (generation != _generation) return;
+      _tracks = tracks;
       _albums = Album.group(_tracks);
       _sorted = null;
       _loaded = true;
       // Covers may have been added to the files since they were last read.
       ArtworkStore.instance.clear();
     } catch (e) {
+      if (generation != _generation) return;
       _error = '$e';
       _tracks = const [];
       _albums = const [];
       _sorted = null;
     } finally {
-      _loading = false;
-      notifyListeners();
+      // An overtaken scan leaves the spinner to the one still running.
+      if (generation == _generation) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
