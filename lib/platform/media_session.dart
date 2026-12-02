@@ -90,6 +90,17 @@ class MewsicAudioHandler extends BaseAudioHandler with SeekHandler {
     await super.stop();
   }
 
+  /// Swiping the app away in Recents (Android) quits it: the music stops and
+  /// the notification goes. audio_service leaves this empty by default, so
+  /// the foreground service kept playing with nothing on screen to stop it.
+  /// Pausing through the model first keeps the app's own state in step, in
+  /// case Android reuses the process when the app is next opened.
+  @override
+  Future<void> onTaskRemoved() async {
+    await _model?.pause();
+    await stop();
+  }
+
   // --- state published to the session ---------------------------------------
 
   void _publish() {
