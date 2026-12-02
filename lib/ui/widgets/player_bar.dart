@@ -15,9 +15,9 @@ import 'player/volume_control.dart';
 const double _kRoomyBarWidth = 1040;
 
 /// The floating glass bar along the bottom of the window: the song on the
-/// left (clicking it opens the full-window player), the transport and position
-/// line in the middle, and volume, lyrics, queue and full-window buttons on
-/// the right.
+/// left (clicking it opens the full-window player, its only way in on
+/// desktop), the transport and position line in the middle, and volume,
+/// lyrics and queue buttons on the right.
 class PlayerBar extends StatelessWidget {
   /// Which side panel is open, or null when closed.
   final SidePanelMode? activePanel;
@@ -154,18 +154,6 @@ class PlayerBar extends StatelessWidget {
                       background: queueOpen ? s.mewSoft : s.hover,
                       lit: queueOpen,
                       onPressed: onToggleQueue,
-                    ),
-                    const SizedBox(width: 6),
-                    RoundIconButton(
-                      tooltip: 'Full-window player',
-                      icon: Icons.open_in_full_rounded,
-                      size: 40,
-                      iconSize: 19,
-                      color: track == null ? s.faint : s.text,
-                      background: s.hover,
-                      onPressed: track == null
-                          ? null
-                          : () => NowPlayingView.show(context),
                     ),
                   ],
                 ),
