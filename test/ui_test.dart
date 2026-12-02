@@ -618,14 +618,29 @@ void main() {
     await tester.tap(find.text('ABCD').first);
     await tester.pumpAndSettle();
 
+    // No button for it on desktop any more: the bar's song opens it.
+    expect(find.byTooltip('Full-window player'), findsNothing);
     await tester.tap(
-      find.descendant(
-        of: find.byType(PlayerBar),
-        matching: find.byTooltip('Full-window player'),
+      find.descendant(of: find.byType(PlayerBar), matching: find.text('ABCD')),
+    );
+    // Halfway in, it is sliding up, not fading: a fade over its glass panel
+    // flashes the window black on macOS.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(
+      find.ancestor(
+        of: find.byType(NowPlayingView),
+        matching: find.byType(FadeTransition),
       ),
+      findsNothing,
+    );
+    expect(
+      tester.getTopLeft(find.byType(NowPlayingView)).dy,
+      greaterThan(0),
     );
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingView), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(NowPlayingView)).dy, 0);
     Finder inView(Finder f) =>
         find.descendant(of: find.byType(NowPlayingView), matching: f);
     expect(inView(find.text('ABCD')), findsWidgets);

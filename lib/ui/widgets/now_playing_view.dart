@@ -54,20 +54,24 @@ class NowPlayingView extends StatelessWidget {
             child: view,
           );
         },
+        // Slides up from the bottom; deliberately no fade. A fade puts the
+        // view in a layer of its own, and the glass panel inside it then
+        // copies the window behind that layer. On macOS Impeller that copy
+        // fails between the window's 10-bit wide-colour surface and the
+        // layer's 8-bit texture, which flashed the window black on every
+        // frame of opening and closing.
         transitionsBuilder: (_, animation, _, child) {
           final curved = CurvedAnimation(
             parent: animation,
             curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
           );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween(
-                begin: const Offset(0, 0.04),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
+          return SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 1),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
           );
         },
       ),
