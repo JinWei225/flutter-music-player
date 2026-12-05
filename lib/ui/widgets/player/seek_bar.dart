@@ -38,6 +38,12 @@ class SeekBar extends StatefulWidget {
 class _SeekBarState extends State<SeekBar> {
   double? _dragValue;
 
+  /// Held rather than read in [build], which runs on every drag step and
+  /// would start the pacing over each time.
+  late final Stream<Duration> _progress = context
+      .read<PlayerModel>()
+      .progressStream;
+
   @override
   Widget build(BuildContext context) {
     final s = SleeveColors.of(context);
@@ -56,7 +62,7 @@ class _SeekBarState extends State<SeekBar> {
           );
 
     return StreamBuilder<Duration>(
-      stream: player.positionStream,
+      stream: _progress,
       builder: (context, positionSnap) {
         return StreamBuilder<Duration?>(
           stream: player.durationStream,

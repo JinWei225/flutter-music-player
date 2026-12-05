@@ -34,7 +34,7 @@ class MiniPlayer extends StatelessWidget {
             child: InkWell(
               onTap: track == null ? null : () => NowPlayingSheet.show(context),
               child: StreamBuilder<Duration>(
-                stream: player.positionStream,
+                stream: player.progressStream,
                 builder: (context, snapshot) {
                   final position = snapshot.data ?? Duration.zero;
                   final total = track?.duration ?? Duration.zero;

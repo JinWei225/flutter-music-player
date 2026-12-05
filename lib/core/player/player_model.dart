@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../platform/settings_store.dart';
 import '../models/track.dart';
 import 'audio_backend.dart';
+import 'position_ticks.dart';
 
 enum RepeatMode { off, all, one }
 
@@ -99,6 +100,12 @@ class PlayerModel extends ChangeNotifier {
   int get pendingPlayNextCount => _pendingPlayNext;
 
   Stream<Duration> get positionStream => _audio.positionStream;
+
+  /// The position paced for progress lines and times: a few times a second
+  /// rather than on every playback event (see [throttlePosition]). Each
+  /// read is a stream of its own.
+  Stream<Duration> get progressStream =>
+      throttlePosition(_audio.positionStream);
   Stream<Duration?> get durationStream => _audio.durationStream;
 
   // --- playback -------------------------------------------------------------
