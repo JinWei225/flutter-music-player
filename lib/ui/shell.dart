@@ -424,6 +424,7 @@ class _AppShellState extends State<AppShell> {
             width: _kPanelWidthWide,
             mode: _sidePanelMode,
             onClose: _closeSidePanel,
+            docked: true,
           ),
         ],
       ],
@@ -683,10 +684,9 @@ class _Sidebar extends StatelessWidget {
 
     return SizedBox(
       width: compact ? 72 : 232,
-      child: Panel(
-        borderRadius: BorderRadius.circular(26),
+      child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: compact ? 10 : 12,
+          horizontal: 4,
           vertical: 18,
         ),
         child: Column(
@@ -1091,8 +1091,14 @@ class _PhoneTabs extends StatelessWidget {
       );
     }
 
-    return Panel(
+    // Frosted a little lighter than the mini player above it, whose album
+    // tint is at 78%. The theme's own dark wash is near clear, which lets
+    // the rows scrolling under the tabs show through sharp; the light one
+    // is already dense enough.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Glass(
       borderRadius: BorderRadius.circular(32),
+      tint: dark ? s.surface.withValues(alpha: 0.62) : null,
       padding: const EdgeInsets.all(6),
       child: Row(
         children: [

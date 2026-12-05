@@ -178,8 +178,8 @@ class SleeveColors extends ThemeExtension<SleeveColors> {
     veil: Color(0xBDF7F6F9),
     ambientOpacity: 0.5,
     ambientCeiling: 1,
-    glassTop: Color(0xCCFFFFFF),
-    glassBottom: Color(0x7AFFFFFF),
+    glassTop: Color(0xA3FFFFFF),
+    glassBottom: Color(0x5CFFFFFF),
     glassRim: Color(0xE6FFFFFF),
     glassHighlight: Color(0xFFFFFFFF),
     placeholderTints: [

@@ -411,7 +411,6 @@ class TrackListHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = SleeveColors.of(context);
     final style = sectionLabelStyle(context);
     String heading(String name, SortField field) =>
         sortField == field ? '$name ${sortArrow(sortDirection)}' : name;
@@ -421,52 +420,45 @@ class TrackListHeader extends StatelessWidget {
         final album = showAlbum && constraints.maxWidth >= kHideAlbumBelow;
         final artist = showArtist && constraints.maxWidth >= kHideArtistBelow;
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: kRowPadding,
-              child: DefaultTextStyle.merge(
-                style: style,
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: kNumberWidth,
-                      child: Text('#', textAlign: TextAlign.center),
-                    ),
-                    const SizedBox(width: kColumnGap),
-                    if (showArt) const SizedBox(width: kArtSize + kColumnGap),
-                    Expanded(
-                      flex: kTitleFlex,
-                      child: Text(heading('TITLE', SortField.title)),
-                    ),
-                    if (artist) ...[
-                      const SizedBox(width: kColumnGap),
-                      Expanded(
-                        flex: kArtistFlex,
-                        child: Text(heading('ARTIST', SortField.artist)),
-                      ),
-                    ],
-                    if (album) ...[
-                      const SizedBox(width: kColumnGap),
-                      Expanded(
-                        flex: kAlbumFlex,
-                        child: Text(heading('ALBUM', SortField.album)),
-                      ),
-                    ],
-                    const SizedBox(width: kColumnGap),
-                    const SizedBox(
-                      width: kTimeWidth,
-                      child: Text('TIME', textAlign: TextAlign.right),
-                    ),
-                    const SizedBox(width: kColumnGap + kActionsWidth),
-                  ],
+        return Padding(
+          padding: kRowPadding,
+          child: DefaultTextStyle.merge(
+            style: style,
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: kNumberWidth,
+                  child: Text('#', textAlign: TextAlign.center),
                 ),
-              ),
+                const SizedBox(width: kColumnGap),
+                if (showArt) const SizedBox(width: kArtSize + kColumnGap),
+                Expanded(
+                  flex: kTitleFlex,
+                  child: Text(heading('TITLE', SortField.title)),
+                ),
+                if (artist) ...[
+                  const SizedBox(width: kColumnGap),
+                  Expanded(
+                    flex: kArtistFlex,
+                    child: Text(heading('ARTIST', SortField.artist)),
+                  ),
+                ],
+                if (album) ...[
+                  const SizedBox(width: kColumnGap),
+                  Expanded(
+                    flex: kAlbumFlex,
+                    child: Text(heading('ALBUM', SortField.album)),
+                  ),
+                ],
+                const SizedBox(width: kColumnGap),
+                const SizedBox(
+                  width: kTimeWidth,
+                  child: Text('TIME', textAlign: TextAlign.right),
+                ),
+                const SizedBox(width: kColumnGap + kActionsWidth),
+              ],
             ),
-            Divider(color: s.glassRim, height: 1),
-          ],
+          ),
         );
       },
     );

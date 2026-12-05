@@ -53,17 +53,13 @@ class ArtistsPage extends StatelessWidget {
       body = ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, phoneDockClearance(context)),
         children: [
-          Panel(
-            borderRadius: BorderRadius.circular(26),
-            padding: const EdgeInsets.all(6),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Column(
-                children: [
-                  for (final a in artists)
-                    _ArtistRow(artist: a, onTap: () => onOpenArtist(a)),
-                ],
-              ),
+          Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: [
+                for (final a in artists)
+                  _ArtistRow(artist: a, onTap: () => onOpenArtist(a)),
+              ],
             ),
           ),
         ],
@@ -139,11 +135,17 @@ class _ArtistCardState extends State<_ArtistCard> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Panel(
-          borderRadius: BorderRadius.circular(28),
-          color: playing ? s.mewSoft : null,
-          lifted: _hovered,
+        // Bare on the page like an album card; the playing artist keeps
+        // the orange highlight, and a hovered card takes a faint one.
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.fromLTRB(16, 22, 16, 14),
+          decoration: BoxDecoration(
+            color: playing
+                ? s.mewSoft
+                : (_hovered ? s.hover : s.hover.withValues(alpha: 0)),
+            borderRadius: BorderRadius.circular(28),
+          ),
           child: Column(
             children: [
               Stack(

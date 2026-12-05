@@ -19,7 +19,6 @@ import 'player/queue_list.dart';
 import 'player/seek_bar.dart';
 import 'player/transport_buttons.dart';
 import 'player/volume_control.dart';
-import 'sleeve_widgets.dart';
 import 'track_row.dart' show showTrackMenu, TrackAction;
 
 /// Now Playing across the whole window, for desktop and tablet: the album's
@@ -189,7 +188,7 @@ class _Header extends StatelessWidget {
 
     return Row(
       children: [
-        Panel(
+        Glass(
           borderRadius: BorderRadius.circular(22),
           child: Material(
             type: MaterialType.transparency,
@@ -381,9 +380,10 @@ class _Body extends StatelessWidget {
       },
     );
 
-    final panel = Panel(
-      borderRadius: BorderRadius.circular(34),
-      padding: const EdgeInsets.fromLTRB(28, 22, 28, 22),
+    // No fill behind the queue and lyrics, and no line: the gap alone
+    // parts them from the cover and controls.
+    final panel = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 22, 0, 22),
       child: Material(
         type: MaterialType.transparency,
         child: Column(

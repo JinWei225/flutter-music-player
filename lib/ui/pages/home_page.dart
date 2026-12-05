@@ -284,19 +284,9 @@ class _SongPreview extends StatelessWidget {
       onAction: onShowSongs,
     );
 
-    if (phone) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, const SizedBox(height: 4), rows],
-      );
-    }
-    return Panel(
-      borderRadius: BorderRadius.circular(26),
-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, const SizedBox(height: 4), rows],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [header, const SizedBox(height: 4), rows],
     );
   }
 }

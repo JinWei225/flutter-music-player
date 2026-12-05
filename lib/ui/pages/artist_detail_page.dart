@@ -136,9 +136,8 @@ class ArtistDetailPage extends StatelessWidget {
           child: BackPill(label: 'Artists', onBack: onBack),
         ),
         const SizedBox(height: 14),
-        Panel(
-          borderRadius: BorderRadius.circular(30),
-          padding: const EdgeInsets.all(22),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
               AlbumArt(size: 176, track: cover, circle: true),
@@ -195,17 +194,13 @@ class ArtistDetailPage extends StatelessWidget {
           },
         ),
         const SizedBox(height: 26),
-        Panel(
-          borderRadius: BorderRadius.circular(26),
-          padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SectionHeader(title: 'Songs'),
-              const SizedBox(height: 4),
-              songs,
-            ],
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionHeader(title: 'Songs'),
+            const SizedBox(height: 4),
+            songs,
+          ],
         ),
       ],
     );

@@ -25,10 +25,14 @@ class MiniPlayer extends StatelessWidget {
       track: track,
       builder: (context, palette) {
         final s = SleeveColors.of(context);
+        // With nothing playing on a light theme, the theme's own glass, as
+        // on the tabs below; a white tint at album strength frosts it over.
+        final plain =
+            track == null && Theme.of(context).brightness == Brightness.light;
         return Glass(
           borderRadius: BorderRadius.circular(22),
-          tint: palette.background.withValues(alpha: 0.78),
-          rim: Colors.white.withValues(alpha: 0.2),
+          tint: plain ? null : palette.background.withValues(alpha: 0.78),
+          rim: plain ? null : Colors.white.withValues(alpha: 0.2),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(

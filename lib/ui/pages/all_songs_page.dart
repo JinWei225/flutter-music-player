@@ -176,22 +176,18 @@ class _AllSongsPageState extends State<AllSongsPage> {
         ),
         const SizedBox(height: 20),
         Expanded(
-          child: Panel(
-            borderRadius: BorderRadius.circular(26),
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TrackListHeader(
-                    showArt: true,
-                    sortField: library.sortField,
-                    sortDirection: library.sortDirection,
-                  ),
-                  Expanded(child: list),
-                ],
-              ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TrackListHeader(
+                  showArt: true,
+                  sortField: library.sortField,
+                  sortDirection: library.sortDirection,
+                ),
+                Expanded(child: list),
+              ],
             ),
           ),
         ),

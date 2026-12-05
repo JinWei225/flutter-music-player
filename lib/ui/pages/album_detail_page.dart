@@ -98,11 +98,8 @@ class AlbumDetailPage extends StatelessWidget {
           child: BackPill(label: 'Albums', onBack: onBack),
         ),
         const SizedBox(height: 14),
-        // The album's own colour, whatever is playing.
-        Panel(
-          colorOf: album.tracks.first,
-          borderRadius: BorderRadius.circular(30),
-          padding: const EdgeInsets.all(20),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: LayoutBuilder(
             builder: (context, constraints) {
               // A narrow page (Now Playing docked on a small window) gets a
@@ -131,25 +128,20 @@ class AlbumDetailPage extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Expanded(
-          child: Panel(
-            colorOf: album.tracks.first,
-            borderRadius: BorderRadius.circular(26),
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TrackListHeader(showArtist: mixedArtists, showAlbum: false),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.only(top: 4, bottom: 8),
-                      itemCount: album.tracks.length,
-                      itemBuilder: (context, i) => row(i),
-                    ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TrackListHeader(showArtist: mixedArtists, showAlbum: false),
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    itemCount: album.tracks.length,
+                    itemBuilder: (context, i) => row(i),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

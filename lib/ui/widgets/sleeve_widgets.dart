@@ -241,26 +241,19 @@ class AmbientBackdrop extends StatelessWidget {
 }
 
 /// A flat panel washed with the playing album's colour, laid straight over
-/// the glow behind the page the way the playing album's card is. It takes
-/// the place of glass everywhere but the search pill and the player bar:
-/// nothing behind it is blurred, so it costs one rounded fill to draw.
+/// the glow behind the page the way the playing album's card is. The page's
+/// own sections have no fill, so a Panel is for what has to stand off the
+/// page: the queue sliding over it and the A-Z letter bubble. Nothing behind
+/// it is blurred, so it costs one rounded fill to draw.
 ///
 /// The wash follows the song, fading to the next album's colour; with
 /// nothing playing it is the theme's own faint wash. [color] replaces it,
-/// for a highlight such as the playing artist's card or a panel that needs
-/// a fill of its own; [colorOf] washes it with another album's colour, as
-/// on an album's own page; [lifted] lightens the panel a step, for hover.
+/// for a panel that needs a fill of its own.
 class Panel extends StatelessWidget {
   final Widget child;
   final BorderRadius borderRadius;
   final EdgeInsetsGeometry? padding;
   final Color? color;
-
-  /// A track of the album whose colour to take in place of the playing
-  /// one's.
-  final Track? colorOf;
-
-  final bool lifted;
 
   const Panel({
     super.key,
@@ -268,8 +261,6 @@ class Panel extends StatelessWidget {
     this.borderRadius = const BorderRadius.all(Radius.circular(24)),
     this.padding,
     this.color,
-    this.colorOf,
-    this.lifted = false,
   });
 
   @override
@@ -277,9 +268,7 @@ class Panel extends StatelessWidget {
     final s = SleeveColors.of(context);
     final fixed = color;
     if (fixed != null) return _fill(s, fixed);
-    final track =
-        colorOf ??
-        context.select<PlayerModel, Track?>((p) => p.currentTrack);
+    final track = context.select<PlayerModel, Track?>((p) => p.currentTrack);
     if (track == null) return _fill(s, s.glassTop);
     final brightness = Theme.of(context).brightness;
     final palettes = AlbumPalettes.instance;
@@ -295,10 +284,7 @@ class Panel extends StatelessWidget {
     duration: const Duration(milliseconds: 400),
     clipBehavior: Clip.antiAlias,
     padding: padding,
-    decoration: BoxDecoration(
-      color: lifted ? Color.alphaBlend(s.hover, fill) : fill,
-      borderRadius: borderRadius,
-    ),
+    decoration: BoxDecoration(color: fill, borderRadius: borderRadius),
     child: child,
   );
 }
