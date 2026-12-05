@@ -1,4 +1,4 @@
-import 'dart:ui' as ui;
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,8 +7,8 @@ import 'package:provider/provider.dart';
 import '../../core/library/library_model.dart';
 import '../../core/models/track.dart';
 import '../../core/player/player_model.dart';
-import '../../platform/artwork_store.dart';
 import '../album_palette.dart';
+import '../blurred_cover.dart';
 import '../sleeve.dart';
 import 'album_art.dart';
 import 'album_theme.dart';
@@ -29,53 +29,75 @@ import 'track_row.dart' show showTrackMenu, TrackAction;
 class NowPlayingView extends StatelessWidget {
   const NowPlayingView({super.key});
 
+  /// Holds the library still as a picture while the view slides in over it
+  /// or out from it; the library wraps itself in a [SnapshotWidget] with
+  /// this controller.
+  ///
+  /// Both are mostly glass, and every glass panel blurs what is behind it
+  /// afresh on each frame. Painting the library and the view in full on
+  /// every frame of the slide took longer than a frame lasts, so the slide
+  /// stuttered; with the library as one picture, only the view is painted.
+  /// The view itself stays live: a picture of it would be taken on its
+  /// first frame, before its cover has loaded, and slide in without it.
+  ///
+  /// Off on macOS, where the library's glass would then be drawn into a
+  /// picture of its own, and glass in a layer of its own has gone wrong on
+  /// macOS Impeller before (see the note on the transition below).
+  static final slideSnapshots = SnapshotController();
+
   /// Opens the view over [context]'s page. Going to an artist or album from
   /// inside it closes the view first, then moves the shell there.
   static Future<void> show(BuildContext context) {
     final nav = LibraryNavigation.maybeOf(context);
     final navigator = Navigator.of(context);
-    return navigator.push(
-      PageRouteBuilder<void>(
-        opaque: true,
-        transitionDuration: const Duration(milliseconds: 320),
-        reverseTransitionDuration: const Duration(milliseconds: 240),
-        pageBuilder: (_, _, _) {
-          const view = NowPlayingView();
-          if (nav == null) return view;
-          return LibraryNavigation(
-            openArtist: (name) {
-              navigator.pop();
-              nav.openArtist(name);
-            },
-            openAlbum: (album) {
-              navigator.pop();
-              nav.openAlbum(album);
-            },
-            child: view,
-          );
-        },
-        // Slides up from the bottom; deliberately no fade. A fade puts the
-        // view in a layer of its own, and the glass panel inside it then
-        // copies the window behind that layer. On macOS Impeller that copy
-        // fails between the window's 10-bit wide-colour surface and the
-        // layer's 8-bit texture, which flashed the window black on every
-        // frame of opening and closing.
-        transitionsBuilder: (_, animation, _, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-            reverseCurve: Curves.easeInCubic,
-          );
-          return SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 1),
-              end: Offset.zero,
-            ).animate(curved),
-            child: child,
-          );
-        },
-      ),
+    final route = PageRouteBuilder<void>(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 320),
+      reverseTransitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (_, _, _) {
+        const view = NowPlayingView();
+        if (nav == null) return view;
+        return LibraryNavigation(
+          openArtist: (name) {
+            navigator.pop();
+            nav.openArtist(name);
+          },
+          openAlbum: (album) {
+            navigator.pop();
+            nav.openAlbum(album);
+          },
+          child: view,
+        );
+      },
+      // Slides up from the bottom; deliberately no fade. A fade puts the
+      // view in a layer of its own, and the glass panel inside it then
+      // copies the window behind that layer. On macOS Impeller that copy
+      // fails between the window's 10-bit wide-colour surface and the
+      // layer's 8-bit texture, which flashed the window black on every
+      // frame of opening and closing.
+      transitionsBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
     );
+    final opened = navigator.push(route);
+    if (!Platform.isMacOS) {
+      void follow(AnimationStatus status) =>
+          slideSnapshots.allowSnapshotting = status.isAnimating;
+      route.animation!.addStatusListener(follow);
+      follow(route.animation!.status);
+    }
+    return opened;
   }
 
   @override
@@ -104,7 +126,11 @@ class NowPlayingView extends StatelessWidget {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              if (track != null) _Backdrop(track: track),
+              // The cover, blurred into a glow of its own colours and held
+              // to just over half its brightness, so a pale cover cannot
+              // wash out the white text and light accent laid over it.
+              if (track != null)
+                BlurredCover(track: track, brightness: 0.55, opacity: 0.7),
               ColoredBox(color: Colors.black.withValues(alpha: 0.34)),
               SafeArea(
                 child: Padding(
@@ -134,55 +160,6 @@ class NowPlayingView extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The cover, blurred into a glow of its own colours and held to just over
-/// half its brightness, so a pale cover cannot wash out the white text and
-/// light accent laid over it.
-class _Backdrop extends StatelessWidget {
-  final Track track;
-
-  const _Backdrop({required this.track});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Uint8List?>(
-      future: ArtworkStore.instance.forTrack(track),
-      builder: (context, snapshot) {
-        final bytes = snapshot.data;
-        if (bytes == null) return const SizedBox.expand();
-        return Opacity(
-          opacity: 0.7,
-          child: ColorFiltered(
-            colorFilter: const ColorFilter.matrix(<double>[
-              0.55, 0, 0, 0, 0, //
-              0, 0.55, 0, 0, 0, //
-              0, 0, 0.55, 0, 0, //
-              0, 0, 0, 1, 0, //
-            ]),
-            child: ClipRect(
-              child: ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(
-                  sigmaX: 90,
-                  sigmaY: 90,
-                  tileMode: TileMode.mirror,
-                ),
-                child: Image.memory(
-                  bytes,
-                  fit: BoxFit.cover,
-                  cacheWidth: 96,
-                  gaplessPlayback: true,
-                  width: double.infinity,
-                  height: double.infinity,
-                  errorBuilder: (_, _, _) => const SizedBox.expand(),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

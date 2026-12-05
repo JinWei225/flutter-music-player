@@ -20,6 +20,14 @@ class ArtworkStore {
   static const _maxEntries = 96;
 
   final _byAlbum = <String, Future<Uint8List?>>{};
+  final _read = Expando<Uint8List>('cover, read');
+
+  /// The cover if it has already been read, so a widget can draw it on its
+  /// first frame rather than a placeholder for one frame first.
+  Uint8List? peek(Track track) {
+    final future = _byAlbum[track.albumKey];
+    return future == null ? null : _read[future];
+  }
 
   Future<Uint8List?> forTrack(Track track) {
     final key = track.albumKey;
@@ -28,7 +36,11 @@ class ArtworkStore {
       _byAlbum[key] = cached; // most recently used goes last
       return cached;
     }
-    final future = _read(track);
+    late final Future<Uint8List?> future;
+    future = _readCover(track).then((bytes) {
+      if (bytes != null) _read[future] = bytes;
+      return bytes;
+    });
     _byAlbum[key] = future;
     if (_byAlbum.length > _maxEntries) _byAlbum.remove(_byAlbum.keys.first);
     return future;
@@ -36,7 +48,7 @@ class ArtworkStore {
 
   void clear() => _byAlbum.clear();
 
-  static Future<Uint8List?> _read(Track track) async {
+  static Future<Uint8List?> _readCover(Track track) async {
     final path = track.filePath;
     if (path == null) return null;
     final bytes = await TagReader.readArtwork(File(path));

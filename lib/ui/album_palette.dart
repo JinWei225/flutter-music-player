@@ -172,10 +172,20 @@ class AlbumPalettes {
   static final instance = AlbumPalettes();
 
   final _byCover = Expando<Future<AlbumPalette>>('album palette');
+  final _ready = Expando<AlbumPalette>('album palette, worked out');
+
+  /// The palette if it has already been worked out, so a page can take the
+  /// album's colours on its first frame instead of fading to them from the
+  /// fallback.
+  AlbumPalette? peek(Track track) =>
+      _ready[ArtworkStore.instance.forTrack(track)];
 
   Future<AlbumPalette> forTrack(Track track) {
     final cover = ArtworkStore.instance.forTrack(track);
-    return _byCover[cover] ??= _read(cover);
+    return _byCover[cover] ??= _read(cover).then((palette) {
+      _ready[cover] = palette;
+      return palette;
+    });
   }
 
   static Future<AlbumPalette> _read(Future<Uint8List?> cover) async {

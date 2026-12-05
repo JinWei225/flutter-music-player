@@ -44,6 +44,7 @@ class AlbumArt extends StatelessWidget {
 
     return FutureBuilder<Uint8List?>(
       future: ArtworkStore.instance.forTrack(t),
+      initialData: ArtworkStore.instance.peek(t),
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (bytes == null) return placeholder;

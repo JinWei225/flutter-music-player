@@ -1,12 +1,9 @@
-import 'dart:typed_data';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/track.dart';
 import '../../core/player/player_model.dart';
-import '../../platform/artwork_store.dart';
+import '../blurred_cover.dart';
 import '../sleeve.dart';
 
 /// A rounded action button: the [primary] one is filled with Mewsic's
@@ -226,75 +223,18 @@ class AmbientBackdrop extends StatelessWidget {
             duration: const Duration(milliseconds: 600),
             child: track == null
                 ? const SizedBox.expand(key: ValueKey('none'))
-                : _BlurredCover(
+                : BlurredCover(
                     key: ValueKey(track.albumKey),
                     track: track,
+                    brightness: s.ambientCeiling,
                     opacity: s.ambientOpacity,
-                    ceiling: s.ambientCeiling,
+                    zoom: 1.4,
                   ),
           ),
         ),
         ColoredBox(color: s.veil),
         child,
       ],
-    );
-  }
-}
-
-class _BlurredCover extends StatelessWidget {
-  final Track track;
-  final double opacity;
-  final double ceiling;
-
-  const _BlurredCover({
-    super.key,
-    required this.track,
-    required this.opacity,
-    required this.ceiling,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Uint8List?>(
-      future: ArtworkStore.instance.forTrack(track),
-      builder: (context, snapshot) {
-        final bytes = snapshot.data;
-        if (bytes == null) return const SizedBox.expand();
-        return Opacity(
-          opacity: opacity,
-          child: ColorFiltered(
-            colorFilter: ColorFilter.matrix(<double>[
-              ceiling, 0, 0, 0, 0, //
-              0, ceiling, 0, 0, 0, //
-              0, 0, ceiling, 0, 0, //
-              0, 0, 0, 1, 0, //
-            ]),
-            child: ClipRect(
-              child: ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(
-                  sigmaX: 80,
-                  sigmaY: 80,
-                  tileMode: TileMode.mirror,
-                ),
-                child: Transform.scale(
-                  scale: 1.4,
-                  child: Image.memory(
-                    bytes,
-                    fit: BoxFit.cover,
-                    // Blurred this far, a thumbnail looks the same as the
-                    // full cover and costs a fraction of the memory.
-                    cacheWidth: 96,
-                    gaplessPlayback: true,
-                    width: double.infinity,
-                    height: double.infinity,
-                    errorBuilder: (_, _, _) => const SizedBox.expand(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

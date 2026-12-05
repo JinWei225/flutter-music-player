@@ -86,7 +86,25 @@ class AppTheme {
   /// album's deep [AlbumPalette.background], with its accent standing in
   /// for Mewsic's orange. Hovers and rules are translucent white so they
   /// read on any album colour.
+  ///
+  /// The same palette always gets the same [ThemeData] object back. Two
+  /// themes built from one palette never compare equal (their
+  /// [SleeveColors] extension has no `==`), so [AnimatedTheme] took every
+  /// rebuild of an [AlbumTheme] as a new theme and spent 400 ms fading to
+  /// it, rebuilding everything under it on every frame -- all through Now
+  /// Playing's slide in, among other times.
   static ThemeData forAlbum(AlbumPalette p) {
+    final cached = _albumThemes.remove(p);
+    if (cached != null) return _albumThemes[p] = cached; // most recent last
+    if (_albumThemes.length >= 16) {
+      _albumThemes.remove(_albumThemes.keys.first);
+    }
+    return _albumThemes[p] = _forAlbum(p);
+  }
+
+  static final _albumThemes = <AlbumPalette, ThemeData>{};
+
+  static ThemeData _forAlbum(AlbumPalette p) {
     const white = Color(0xFFFFFFFF);
     final sleeve = SleeveColors.dark.copyWith(
       ink: p.background,

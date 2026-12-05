@@ -18,8 +18,13 @@ class AlbumTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = track;
     if (t == null) return _themed(AlbumPalette.fallback);
+    // Starting from a palette already worked out matters: starting from the
+    // fallback, the theme would spend its first 400 ms fading to the album's
+    // colours, rebuilding everything under it on every frame -- right while
+    // Now Playing slides in.
     return FutureBuilder<AlbumPalette>(
       future: AlbumPalettes.instance.forTrack(t),
+      initialData: AlbumPalettes.instance.peek(t),
       builder: (context, snapshot) =>
           _themed(snapshot.data ?? AlbumPalette.fallback),
     );

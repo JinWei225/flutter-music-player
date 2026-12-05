@@ -27,6 +27,7 @@ import 'widgets/library_navigation.dart';
 import 'widgets/manage_folders_dialog.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/now_playing_panel.dart';
+import 'widgets/now_playing_view.dart';
 import 'widgets/player_bar.dart';
 import 'widgets/sleeve_widgets.dart';
 
@@ -343,11 +344,15 @@ class _AppShellState extends State<AppShell> {
         focusNode: _focusNode,
         autofocus: true,
         onKeyEvent: _onKey,
-        child: LayoutBuilder(
-          builder: (context, constraints) =>
-              constraints.maxWidth < kCompactBreakpoint
-              ? _buildCompact()
-              : _buildWide(context, constraints.maxWidth),
+        // A picture of itself while Now Playing slides over it.
+        child: SnapshotWidget(
+          controller: NowPlayingView.slideSnapshots,
+          child: LayoutBuilder(
+            builder: (context, constraints) =>
+                constraints.maxWidth < kCompactBreakpoint
+                ? _buildCompact()
+                : _buildWide(context, constraints.maxWidth),
+          ),
         ),
       ),
     );
