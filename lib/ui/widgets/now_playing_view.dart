@@ -19,6 +19,7 @@ import 'player/queue_list.dart';
 import 'player/seek_bar.dart';
 import 'player/transport_buttons.dart';
 import 'player/volume_control.dart';
+import 'sleeve_widgets.dart';
 import 'track_row.dart' show showTrackMenu, TrackAction;
 
 /// Now Playing across the whole window, for desktop and tablet: the album's
@@ -188,7 +189,7 @@ class _Header extends StatelessWidget {
 
     return Row(
       children: [
-        Glass(
+        Panel(
           borderRadius: BorderRadius.circular(22),
           child: Material(
             type: MaterialType.transparency,
@@ -380,7 +381,7 @@ class _Body extends StatelessWidget {
       },
     );
 
-    final panel = Glass(
+    final panel = Panel(
       borderRadius: BorderRadius.circular(34),
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 22),
       child: Material(

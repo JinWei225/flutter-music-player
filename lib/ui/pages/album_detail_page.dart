@@ -98,7 +98,9 @@ class AlbumDetailPage extends StatelessWidget {
           child: BackPill(label: 'Albums', onBack: onBack),
         ),
         const SizedBox(height: 14),
-        Glass(
+        // The album's own colour, whatever is playing.
+        Panel(
+          colorOf: album.tracks.first,
           borderRadius: BorderRadius.circular(30),
           padding: const EdgeInsets.all(20),
           child: LayoutBuilder(
@@ -129,7 +131,8 @@ class AlbumDetailPage extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Expanded(
-          child: Glass(
+          child: Panel(
+            colorOf: album.tracks.first,
             borderRadius: BorderRadius.circular(26),
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: Material(

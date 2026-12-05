@@ -53,7 +53,7 @@ class ArtistsPage extends StatelessWidget {
       body = ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, phoneDockClearance(context)),
         children: [
-          Glass(
+          Panel(
             borderRadius: BorderRadius.circular(26),
             padding: const EdgeInsets.all(6),
             child: Material(
@@ -139,9 +139,10 @@ class _ArtistCardState extends State<_ArtistCard> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Glass(
+        child: Panel(
           borderRadius: BorderRadius.circular(28),
-          tint: playing ? s.mewSoft : (_hovered ? s.glassTop : null),
+          color: playing ? s.mewSoft : null,
+          lifted: _hovered,
           padding: const EdgeInsets.fromLTRB(16, 22, 16, 14),
           child: Column(
             children: [

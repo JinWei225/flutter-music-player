@@ -7,6 +7,7 @@ import 'album_theme.dart';
 import 'lyrics_view.dart';
 import 'player/queue_list.dart';
 import 'player/transport_buttons.dart';
+import 'sleeve_widgets.dart';
 
 /// What the docked/slide-over right sidebar is showing.
 enum SidePanelMode { queue, lyrics }
@@ -42,10 +43,11 @@ class NowPlayingPanel extends StatelessWidget {
         track: track,
         builder: (context, palette) {
           final s = SleeveColors.of(context);
-          return Glass(
+          // The album's deep colour rather than the usual wash: the text
+          // in here is always light, light mode included.
+          return Panel(
             borderRadius: BorderRadius.circular(26),
-            tint: palette.background.withValues(alpha: 0.84),
-            rim: Colors.white.withValues(alpha: 0.18),
+            color: palette.background.withValues(alpha: 0.84),
             padding: _padding,
             // Material so the queue rows have something to paint their ink
             // on, and so text below takes the album theme's colours.

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/models/track.dart';
 import '../../core/player/player_model.dart';
+import '../album_palette.dart';
 import '../blurred_cover.dart';
 import '../sleeve.dart';
 
@@ -237,6 +238,69 @@ class AmbientBackdrop extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A flat panel washed with the playing album's colour, laid straight over
+/// the glow behind the page the way the playing album's card is. It takes
+/// the place of glass everywhere but the search pill and the player bar:
+/// nothing behind it is blurred, so it costs one rounded fill to draw.
+///
+/// The wash follows the song, fading to the next album's colour; with
+/// nothing playing it is the theme's own faint wash. [color] replaces it,
+/// for a highlight such as the playing artist's card or a panel that needs
+/// a fill of its own; [colorOf] washes it with another album's colour, as
+/// on an album's own page; [lifted] lightens the panel a step, for hover.
+class Panel extends StatelessWidget {
+  final Widget child;
+  final BorderRadius borderRadius;
+  final EdgeInsetsGeometry? padding;
+  final Color? color;
+
+  /// A track of the album whose colour to take in place of the playing
+  /// one's.
+  final Track? colorOf;
+
+  final bool lifted;
+
+  const Panel({
+    super.key,
+    required this.child,
+    this.borderRadius = const BorderRadius.all(Radius.circular(24)),
+    this.padding,
+    this.color,
+    this.colorOf,
+    this.lifted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SleeveColors.of(context);
+    final fixed = color;
+    if (fixed != null) return _fill(s, fixed);
+    final track =
+        colorOf ??
+        context.select<PlayerModel, Track?>((p) => p.currentTrack);
+    if (track == null) return _fill(s, s.glassTop);
+    final brightness = Theme.of(context).brightness;
+    final palettes = AlbumPalettes.instance;
+    return FutureBuilder<AlbumPalette>(
+      future: palettes.forTrack(track),
+      initialData: palettes.peek(track),
+      builder: (context, snapshot) =>
+          _fill(s, snapshot.data?.wash(brightness) ?? s.glassTop),
+    );
+  }
+
+  Widget _fill(SleeveColors s, Color fill) => AnimatedContainer(
+    duration: const Duration(milliseconds: 400),
+    clipBehavior: Clip.antiAlias,
+    padding: padding,
+    decoration: BoxDecoration(
+      color: lifted ? Color.alphaBlend(s.hover, fill) : fill,
+      borderRadius: borderRadius,
+    ),
+    child: child,
+  );
 }
 
 /// A pill that goes back to a list: `‹ Albums`.

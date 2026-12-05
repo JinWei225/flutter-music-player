@@ -6,7 +6,6 @@ import '../../core/library/recent_albums.dart';
 import '../../core/models/album.dart';
 import '../../core/models/track.dart';
 import '../../core/player/player_model.dart';
-import '../sleeve.dart';
 import '../widgets/album_card.dart';
 import '../widgets/edit_track_info_dialog.dart';
 import '../widgets/library_navigation.dart';
@@ -291,7 +290,7 @@ class _SongPreview extends StatelessWidget {
         children: [header, const SizedBox(height: 4), rows],
       );
     }
-    return Glass(
+    return Panel(
       borderRadius: BorderRadius.circular(26),
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
       child: Column(

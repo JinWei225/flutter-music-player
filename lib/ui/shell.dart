@@ -683,7 +683,7 @@ class _Sidebar extends StatelessWidget {
 
     return SizedBox(
       width: compact ? 72 : 232,
-      child: Glass(
+      child: Panel(
         borderRadius: BorderRadius.circular(26),
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 10 : 12,
@@ -1091,7 +1091,7 @@ class _PhoneTabs extends StatelessWidget {
       );
     }
 
-    return Glass(
+    return Panel(
       borderRadius: BorderRadius.circular(32),
       padding: const EdgeInsets.all(6),
       child: Row(

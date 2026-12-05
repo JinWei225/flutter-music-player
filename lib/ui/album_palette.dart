@@ -45,6 +45,20 @@ class AlbumPalette {
   /// the first, in degrees; nearer than that it reads as a shade of it.
   static const double _distinctHue = 30;
 
+  /// The album's main colour as a wash for flat panels laid over the glow
+  /// behind a page: a middle tone at low strength, the way Mewsic's orange
+  /// lies on the playing album's card. A grey cover stays grey.
+  Color wash(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final hct = Hct.fromInt(background.toARGB32());
+    final chroma = hct.chroma < 6 ? hct.chroma : (hct.chroma * 1.6).clamp(12.0, 40.0);
+    return _color(
+      hct.hue,
+      chroma,
+      dark ? 60 : 50,
+    ).withValues(alpha: dark ? 0.2 : 0.14);
+  }
+
   /// Reads the palette from encoded image [bytes] (any format the platform
   /// decodes). The cover is shrunk to a few thousand pixels first: plenty to
   /// find its colours, and quick enough to do on the UI isolate.

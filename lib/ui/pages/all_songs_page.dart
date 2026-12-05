@@ -176,7 +176,7 @@ class _AllSongsPageState extends State<AllSongsPage> {
         ),
         const SizedBox(height: 20),
         Expanded(
-          child: Glass(
+          child: Panel(
             borderRadius: BorderRadius.circular(26),
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
             child: Material(
@@ -313,7 +313,10 @@ class _AlphabetRailState extends State<AlphabetRail> {
                 right: 36,
                 top: height / 2 - 32,
                 child: IgnorePointer(
-                  child: Glass(
+                  // Solid: it floats over the song rows, which would show
+                  // through a wash.
+                  child: Panel(
+                    color: SleeveColors.of(context).raised,
                     borderRadius: BorderRadius.circular(20),
                     child: SizedBox(
                       width: 64,

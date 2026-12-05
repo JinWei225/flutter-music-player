@@ -136,7 +136,7 @@ class ArtistDetailPage extends StatelessWidget {
           child: BackPill(label: 'Artists', onBack: onBack),
         ),
         const SizedBox(height: 14),
-        Glass(
+        Panel(
           borderRadius: BorderRadius.circular(30),
           padding: const EdgeInsets.all(22),
           child: Row(
@@ -195,7 +195,7 @@ class ArtistDetailPage extends StatelessWidget {
           },
         ),
         const SizedBox(height: 26),
-        Glass(
+        Panel(
           borderRadius: BorderRadius.circular(26),
           padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
           child: Column(
