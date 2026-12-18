@@ -52,3 +52,6 @@ packaging/icons/
 
 # Purchased music the metadata/UI tests read; filled by test/fixtures/sync.sh
 test/fixtures/library/
+
+# Mockups of the earlier terminal-style design, kept locally for reference
+/design/terminal-ui/
