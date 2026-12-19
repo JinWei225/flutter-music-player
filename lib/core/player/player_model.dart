@@ -49,6 +49,8 @@ class PlayerModel extends ChangeNotifier {
   int _loadGeneration = 0;
   final List<StreamSubscription<void>> _subscriptions = [];
 
+  final _positionJumps = StreamController<Duration>.broadcast();
+
   PlayerModel(this._settings, {AudioBackend? audio, Random? random})
     : _audio = audio ?? JustAudioBackend(),
       _random = random ?? Random() {
@@ -98,6 +100,12 @@ class PlayerModel extends ChangeNotifier {
   /// Number of tracks after the current one that were queued with
   /// [playNext] and are still to come.
   int get pendingPlayNextCount => _pendingPlayNext;
+
+  Duration get position => _audio.position;
+
+  /// Fires with the new position whenever it moves other than by playing on:
+  /// a seek, a restart, or a track being loaded.
+  Stream<Duration> get positionJumps => _positionJumps.stream;
 
   Stream<Duration> get positionStream => _audio.positionStream;
 
@@ -227,7 +235,7 @@ class PlayerModel extends ChangeNotifier {
   Future<void> resume() async {
     if (!hasTrack) return;
     // Restart from the top if the last track ran to the end.
-    if (_audio.completed) await _audio.seek(Duration.zero);
+    if (_audio.completed) await _seekTo(Duration.zero);
     await _audio.play();
     _safeNotify();
   }
@@ -246,7 +254,7 @@ class PlayerModel extends ChangeNotifier {
       _moveTo(0);
     } else {
       await _audio.pause();
-      await _audio.seek(Duration.zero);
+      await _seekTo(Duration.zero);
       _safeNotify();
       return;
     }
@@ -258,7 +266,7 @@ class PlayerModel extends ChangeNotifier {
   Future<void> previous() async {
     if (_order.isEmpty) return;
     if (_audio.position > const Duration(seconds: 3)) {
-      await _audio.seek(Duration.zero);
+      await _seekTo(Duration.zero);
       _safeNotify();
       return;
     }
@@ -267,14 +275,23 @@ class PlayerModel extends ChangeNotifier {
     } else if (_repeat != RepeatMode.off) {
       _moveTo(_order.length - 1);
     } else {
-      await _audio.seek(Duration.zero);
+      await _seekTo(Duration.zero);
       _safeNotify();
       return;
     }
     await _loadCurrent(autoPlay: true);
   }
 
-  Future<void> seek(Duration to) => _audio.seek(to);
+  Future<void> seek(Duration to) => _seekTo(to);
+
+  Future<void> _seekTo(Duration to) async {
+    await _audio.seek(to);
+    _jumpedTo(to);
+  }
+
+  void _jumpedTo(Duration position) {
+    if (!_disposed) _positionJumps.add(position);
+  }
 
   // --- modes ----------------------------------------------------------------
 
@@ -313,12 +330,14 @@ class PlayerModel extends ChangeNotifier {
     _safeNotify();
   }
 
-  void cycleRepeat() {
-    _repeat = switch (_repeat) {
-      RepeatMode.all => RepeatMode.one,
-      RepeatMode.one => RepeatMode.off,
-      RepeatMode.off => RepeatMode.all,
-    };
+  void cycleRepeat() => setRepeat(switch (_repeat) {
+    RepeatMode.all => RepeatMode.one,
+    RepeatMode.one => RepeatMode.off,
+    RepeatMode.off => RepeatMode.all,
+  });
+
+  void setRepeat(RepeatMode value) {
+    _repeat = value;
     _safeNotify();
   }
 
@@ -348,6 +367,7 @@ class PlayerModel extends ChangeNotifier {
     final generation = ++_loadGeneration;
     try {
       await _audio.setSource(track.path);
+      if (generation == _loadGeneration) _jumpedTo(Duration.zero);
       await _audio.setVolume(_volume);
       if (autoPlay) await _audio.play();
     } catch (e) {
@@ -371,7 +391,7 @@ class PlayerModel extends ChangeNotifier {
 
   Future<void> _onTrackCompleted() async {
     if (_repeat == RepeatMode.one) {
-      await _audio.seek(Duration.zero);
+      await _seekTo(Duration.zero);
       await _audio.play();
       return;
     }
@@ -388,6 +408,7 @@ class PlayerModel extends ChangeNotifier {
     for (final s in _subscriptions) {
       s.cancel();
     }
+    _positionJumps.close();
     _audio.dispose();
     super.dispose();
   }

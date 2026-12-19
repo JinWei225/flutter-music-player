@@ -27,6 +27,8 @@ macOS and Windows targets in the tree.
 - **Light and dark themes**, remembered between launches.
 - **Background playback on Android**, with lock-screen and notification
   controls and cover art.
+- **Now-playing controls on Linux** over MPRIS, so GNOME, KDE, Noctalia,
+  Waybar and `playerctl` show the track and cover and can control playback.
 - Layout adapts to the window: a sidebar, full player bar and a docked
   Now Playing panel (art and queue) on desktop; an icon rail with Now Playing
   sliding over the library on a tablet held upright; bottom navigation and a

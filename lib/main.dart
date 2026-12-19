@@ -15,6 +15,7 @@ import 'platform/library_folders.dart';
 import 'platform/library_source.dart';
 import 'platform/media_session.dart';
 import 'platform/media_store_library_source.dart';
+import 'platform/mpris_service.dart';
 import 'platform/player_status_file.dart';
 import 'platform/settings_store.dart';
 import 'platform/spotlight_index.dart';
@@ -69,6 +70,8 @@ Future<void> main() async {
     audio: JustAudioBackend(player: mediaSession?.player),
   );
   mediaSession?.bind(player);
+  // The Linux counterpart of that session, which audio_service does not have.
+  if (Platform.isLinux) MprisService(player).start();
 
   // Folders added from the sidebar are reopened before the first scan, so
   // it already includes them.

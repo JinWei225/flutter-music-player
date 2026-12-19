@@ -38,8 +38,14 @@ class ArtworkCache {
 
   Future<Directory> _cacheDir() async =>
       _dir ??= Directory(
-        '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}artwork',
+        '${(await _baseDir()).path}${Platform.pathSeparator}artwork',
       )..createSync(recursive: true);
+
+  /// On Linux the temporary directory is /tmp itself, shared with every other
+  /// program and user, so the app's own folder in ~/.cache is used instead.
+  static Future<Directory> _baseDir() => Platform.isLinux
+      ? getApplicationCacheDirectory()
+      : getTemporaryDirectory();
 
   /// Artwork for [track], or the fallback tile. Never null, so the session
   /// always has something better than the app icon to show.
